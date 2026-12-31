@@ -1,0 +1,245 @@
+class_name GameHUD
+extends CanvasLayer
+
+var _hp_bar: ProgressBar
+var _hp_label: Label
+var _score_label: Label
+var _weapon_label: Label
+var _ammo_label: Label
+var _boss_box: VBoxContainer
+var _boss_bar: ProgressBar
+var _overlay_panel: PanelContainer
+var _overlay_title: Label
+var _overlay_info: Label
+var _retry_btn: Button
+var _title_btn: Button
+var _touch_root: Control
+
+
+func _ready() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_top_hud()
+	_build_touch_controls()
+	_build_overlay()
+
+	GameState.stats_changed.connect(_refresh)
+	GameState.weapon_changed.connect(_on_weapon_changed)
+	GameState.boss_hp_changed.connect(_on_boss_hp_changed)
+	GameState.game_over_triggered.connect(_on_game_over)
+	GameState.stage_cleared.connect(_on_stage_clear)
+	_refresh()
+
+
+func _build_top_hud() -> void:
+	# Top-Left: HP & Score & Coins
+	var tl := VBoxContainer.new()
+	tl.position = Vector2(8, 6)
+	tl.size = Vector2(150, 54)
+	add_child(tl)
+
+	var hp_row := HBoxContainer.new()
+	tl.add_child(hp_row)
+
+	_hp_label = Label.new()
+	_hp_label.text = "HP 100"
+	_hp_label.add_theme_font_size_override("font_size", 10)
+	hp_row.add_child(_hp_label)
+
+	_hp_bar = ProgressBar.new()
+	_hp_bar.custom_minimum_size = Vector2(86, 10)
+	_hp_bar.max_value = GameState.MAX_HP
+	_hp_bar.value = GameState.hp
+	_hp_bar.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.9, 0.22, 0.26)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.15, 0.16, 0.2, 0.85)
+	_hp_bar.add_theme_stylebox_override("fill", fill)
+	_hp_bar.add_theme_stylebox_override("background", bg)
+	hp_row.add_child(_hp_bar)
+
+	_score_label = Label.new()
+	_score_label.text = "SCORE 0   COIN 0"
+	_score_label.add_theme_font_size_override("font_size", 9)
+	tl.add_child(_score_label)
+
+	# Top-Center: Boss HP Bar (hidden until boss fight)
+	_boss_box = VBoxContainer.new()
+	_boss_box.position = Vector2(165, 6)
+	_boss_box.size = Vector2(150, 30)
+	_boss_box.visible = false
+	add_child(_boss_box)
+
+	var boss_lbl := Label.new()
+	boss_lbl.text = "BOSS: COMBAT HELI"
+	boss_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_lbl.add_theme_font_size_override("font_size", 9)
+	boss_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
+	_boss_box.add_child(boss_lbl)
+
+	_boss_bar = ProgressBar.new()
+	_boss_bar.custom_minimum_size = Vector2(150, 10)
+	_boss_bar.show_percentage = false
+	var bfill := StyleBoxFlat.new()
+	bfill.bg_color = Color(0.95, 0.35, 0.15)
+	_boss_bar.add_theme_stylebox_override("fill", bfill)
+	_boss_box.add_child(_boss_bar)
+
+	# Top-Right: Current Weapon, Ammo, Grenades
+	var tr := VBoxContainer.new()
+	tr.position = Vector2(338, 6)
+	tr.size = Vector2(134, 48)
+	add_child(tr)
+
+	_weapon_label = Label.new()
+	_weapon_label.text = "PISTOL"
+	_weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_weapon_label.add_theme_font_size_override("font_size", 10)
+	_weapon_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.4))
+	tr.add_child(_weapon_label)
+
+	_ammo_label = Label.new()
+	_ammo_label.text = "AMMO INF  BOMB 5"
+	_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ammo_label.add_theme_font_size_override("font_size", 9)
+	tr.add_child(_ammo_label)
+
+
+func _make_btn_tex(w: int, h: int, fill: Color, border: Color) -> ImageTexture:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(fill)
+	for x in range(w):
+		img.set_pixel(x, 0, border)
+		img.set_pixel(x, h - 1, border)
+	for y in range(h):
+		img.set_pixel(0, y, border)
+		img.set_pixel(w - 1, y, border)
+	return ImageTexture.create_from_image(img)
+
+
+func _add_touch_btn(pos: Vector2, size: Vector2, text: String, action: String, color: Color) -> void:
+	var btn := TouchScreenButton.new()
+	btn.position = pos
+	btn.action = action
+	btn.passby_press = (action in ["move_left", "move_right", "aim_up", "crouch"])
+	btn.texture_normal = _make_btn_tex(int(size.x), int(size.y), color, Color(1, 1, 1, 0.55))
+	btn.texture_pressed = _make_btn_tex(int(size.x), int(size.y), color.lightened(0.28), Color(1, 1, 1, 0.9))
+	_touch_root.add_child(btn)
+
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.position = pos
+	lbl.size = size
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_touch_root.add_child(lbl)
+
+
+func _build_touch_controls() -> void:
+	_touch_root = Control.new()
+	_touch_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_touch_root)
+
+	var pad_col := Color(0.12, 0.16, 0.22, 0.58)
+	# Bottom-Left D-Pad (comfortable for left thumb on 16:9 landscape)
+	_add_touch_btn(Vector2(14, 212), Vector2(34, 34), "<", "move_left", pad_col)
+	_add_touch_btn(Vector2(86, 212), Vector2(34, 34), ">", "move_right", pad_col)
+	_add_touch_btn(Vector2(50, 178), Vector2(34, 32), "^", "aim_up", pad_col)
+	_add_touch_btn(Vector2(50, 226), Vector2(34, 32), "v", "crouch", pad_col)
+
+	# Bottom-Right Action Buttons (comfortable for right thumb)
+	_add_touch_btn(Vector2(422, 206), Vector2(46, 46), "A\nFIRE", "fire", Color(0.82, 0.22, 0.24, 0.65))
+	_add_touch_btn(Vector2(368, 216), Vector2(44, 40), "B\nJUMP", "jump", Color(0.2, 0.58, 0.34, 0.65))
+	_add_touch_btn(Vector2(374, 172), Vector2(38, 34), "C\nBOMB", "grenade", Color(0.78, 0.52, 0.14, 0.65))
+	_add_touch_btn(Vector2(422, 166), Vector2(44, 30), "WPN", "switch_weapon", Color(0.22, 0.42, 0.72, 0.65))
+
+
+func _build_overlay() -> void:
+	_overlay_panel = PanelContainer.new()
+	_overlay_panel.position = Vector2(120, 62)
+	_overlay_panel.size = Vector2(240, 146)
+	_overlay_panel.visible = false
+	add_child(_overlay_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	_overlay_panel.add_child(vbox)
+
+	_overlay_title = Label.new()
+	_overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_overlay_title.add_theme_font_size_override("font_size", 16)
+	vbox.add_child(_overlay_title)
+
+	_overlay_info = Label.new()
+	_overlay_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_overlay_info.add_theme_font_size_override("font_size", 10)
+	vbox.add_child(_overlay_info)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_child(btn_row)
+
+	_retry_btn = Button.new()
+	_retry_btn.text = "재도전"
+	_retry_btn.pressed.connect(_on_retry_pressed)
+	btn_row.add_child(_retry_btn)
+
+	_title_btn = Button.new()
+	_title_btn.text = "타이틀"
+	_title_btn.pressed.connect(_on_title_pressed)
+	btn_row.add_child(_title_btn)
+
+
+func _refresh() -> void:
+	_hp_bar.value = GameState.hp
+	var shield_tag := " [SHIELD]" if GameState.has_shield() else ""
+	_hp_label.text = "HP %d%s" % [GameState.hp, shield_tag]
+	_score_label.text = "SCORE %d   COIN %d" % [GameState.score, GameState.coins]
+
+	var spec := WeaponData.get_spec(GameState.current_weapon)
+	_weapon_label.text = "%s (%s)" % [spec["name"], spec["short"]]
+	var ammo := GameState.get_current_ammo()
+	var ammo_str := "INF" if ammo < 0 else str(ammo)
+	_ammo_label.text = "AMMO %s  BOMB %d" % [ammo_str, GameState.grenades]
+
+
+func _on_weapon_changed(_w: int, _a: int) -> void:
+	_refresh()
+
+
+func _on_boss_hp_changed(current_hp: int, max_hp: int, vis: bool) -> void:
+	_boss_box.visible = vis
+	_boss_bar.max_value = max_hp
+	_boss_bar.value = current_hp
+
+
+func _on_game_over() -> void:
+	AudioManager.stop_bgm()
+	AudioManager.play_sfx("game_over", 0.0)
+	_overlay_title.text = "GAME OVER"
+	_overlay_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
+	_overlay_info.text = "점수: %d  |  코인: %d\n최고 기록: %d" % [GameState.score, GameState.coins, GameState.high_score]
+	_retry_btn.text = "재도전"
+	_overlay_panel.visible = true
+
+
+func _on_stage_clear() -> void:
+	_overlay_title.text = "STAGE 1 CLEAR!"
+	_overlay_title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+	_overlay_info.text = "보스 격파! (+500점, +100코인)\n최종 점수: %d  |  보유 코인: %d" % [GameState.score, GameState.total_coins]
+	_retry_btn.text = "다시 플레이"
+	_overlay_panel.visible = true
+
+
+func _on_retry_pressed() -> void:
+	GameState.reset_run()
+	get_tree().reload_current_scene()
+
+
+func _on_title_pressed() -> void:
+	AudioManager.stop_bgm()
+	get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
