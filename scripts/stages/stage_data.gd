@@ -1,0 +1,205 @@
+class_name StageData
+extends RefCounted
+
+const TOTAL_STAGES := 5
+const GROUND_Y := 238.0
+
+
+static func get_stage(stage_id: int) -> Dictionary:
+	var clamped := clampi(stage_id, 1, TOTAL_STAGES)
+	match clamped:
+		1:
+			return {
+				"id": 1,
+				"name": "STAGE 1: 정글 기지",
+				"theme": "jungle",
+				"boss_kind": StageBoss.BossKind.HELICOPTER,
+				"boss_pos": Vector2(2280.0, 82.0),
+				"platforms": [
+					Vector3(280, 184, 96), Vector3(560, 168, 128), Vector3(880, 182, 96),
+					Vector3(1140, 160, 128), Vector3(1480, 180, 96), Vector3(1720, 166, 128),
+					Vector3(2040, 182, 96), Vector3(2220, 182, 96),
+				],
+				"crates": [360.0, 740.0, 1020.0, 1360.0, 1640.0],
+				"enemies": [
+					[EnemyRobot.RobotKind.NORMAL, Vector2(260, GROUND_Y)],
+					[EnemyRobot.RobotKind.NORMAL, Vector2(390, GROUND_Y)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(460, 120)],
+					[EnemyRobot.RobotKind.SHOOTER, Vector2(560, 162)],
+					[EnemyRobot.RobotKind.NORMAL, Vector2(680, GROUND_Y)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(820, 110)],
+					[EnemyRobot.RobotKind.SHOOTER, Vector2(920, GROUND_Y)],
+					[EnemyRobot.RobotKind.NORMAL, Vector2(1060, GROUND_Y)],
+					[EnemyRobot.RobotKind.SHOOTER, Vector2(1150, 154)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(1260, 115)],
+					[EnemyRobot.RobotKind.NORMAL, Vector2(1420, GROUND_Y)],
+					[EnemyRobot.RobotKind.SHOOTER, Vector2(1540, GROUND_Y)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(1660, 118)],
+					[EnemyRobot.RobotKind.SHOOTER, Vector2(1740, 160)],
+					[EnemyRobot.RobotKind.NORMAL, Vector2(1820, GROUND_Y)],
+				],
+				"items": [
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(280, 166), WeaponData.WeaponType.MACHINE_GUN],
+					[PickupItem.ItemType.COIN, Vector2(440, GROUND_Y - 14), 0],
+					[PickupItem.ItemType.MEDKIT, Vector2(610, 150), 0],
+					[PickupItem.ItemType.BOMB_CRATE, Vector2(880, 164), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(1140, 142), WeaponData.WeaponType.SHOTGUN],
+					[PickupItem.ItemType.SHIELD, Vector2(1320, GROUND_Y - 16), 0],
+					[PickupItem.ItemType.MEDKIT, Vector2(1480, 162), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(1720, 148), WeaponData.WeaponType.ROCKET],
+					[PickupItem.ItemType.MEDKIT, Vector2(1900, GROUND_Y - 14), 0],
+					[PickupItem.ItemType.BOMB_CRATE, Vector2(1940, GROUND_Y - 14), 0],
+				],
+			}
+		2:
+			return {
+				"id": 2,
+				"name": "STAGE 2: 사막 요새",
+				"theme": "desert",
+				"boss_kind": StageBoss.BossKind.HEAVY_TANK,
+				"boss_pos": Vector2(2280.0, GROUND_Y - 28.0),
+				"platforms": [
+					Vector3(300, 182, 128), Vector3(620, 164, 96), Vector3(920, 178, 128),
+					Vector3(1240, 158, 96), Vector3(1540, 178, 128), Vector3(1800, 166, 96),
+					Vector3(2060, 176, 96), Vector3(2220, 176, 96),
+				],
+				"crates": [420.0, 780.0, 1120.0, 1440.0, 1720.0],
+				"enemies": [
+					[EnemyRobot.RobotKind.SHIELD, Vector2(310, GROUND_Y)],
+					[EnemyRobot.RobotKind.JUMPER, Vector2(460, GROUND_Y)],
+					[EnemyRobot.RobotKind.SHOOTER, Vector2(620, 158)],
+					[EnemyRobot.RobotKind.SHIELD, Vector2(760, GROUND_Y)],
+					[EnemyRobot.RobotKind.JUMPER, Vector2(900, GROUND_Y)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(1020, 112)],
+					[EnemyRobot.RobotKind.SHIELD, Vector2(1160, GROUND_Y)],
+					[EnemyRobot.RobotKind.SHOOTER, Vector2(1240, 152)],
+					[EnemyRobot.RobotKind.JUMPER, Vector2(1380, GROUND_Y)],
+					[EnemyRobot.RobotKind.SHIELD, Vector2(1540, GROUND_Y)],
+					[EnemyRobot.RobotKind.SHOOTER, Vector2(1680, GROUND_Y)],
+					[EnemyRobot.RobotKind.JUMPER, Vector2(1800, GROUND_Y)],
+					[EnemyRobot.RobotKind.SHIELD, Vector2(1880, GROUND_Y)],
+				],
+				"items": [
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(300, 164), WeaponData.WeaponType.MACHINE_GUN],
+					[PickupItem.ItemType.BOMB_CRATE, Vector2(620, 146), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(920, 160), WeaponData.WeaponType.ROCKET],
+					[PickupItem.ItemType.MEDKIT, Vector2(1240, 140), 0],
+					[PickupItem.ItemType.SHIELD, Vector2(1420, GROUND_Y - 16), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(1540, 160), WeaponData.WeaponType.LASER],
+					[PickupItem.ItemType.MEDKIT, Vector2(1880, GROUND_Y - 14), 0],
+					[PickupItem.ItemType.BOMB_CRATE, Vector2(1930, GROUND_Y - 14), 0],
+				],
+			}
+		3:
+			return {
+				"id": 3,
+				"name": "STAGE 3: 지하 연구소",
+				"theme": "lab",
+				"boss_kind": StageBoss.BossKind.GIANT_ROBOT,
+				"boss_pos": Vector2(2280.0, GROUND_Y - 42.0),
+				"platforms": [
+					Vector3(260, 178, 96), Vector3(540, 158, 128), Vector3(860, 178, 128),
+					Vector3(1180, 156, 128), Vector3(1500, 176, 96), Vector3(1760, 162, 128),
+					Vector3(2050, 174, 96), Vector3(2220, 174, 96),
+				],
+				"crates": [380.0, 700.0, 1040.0, 1380.0, 1680.0],
+				"enemies": [
+					[EnemyRobot.RobotKind.LASER, Vector2(300, GROUND_Y)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(440, 118)],
+					[EnemyRobot.RobotKind.HEAVY, Vector2(620, GROUND_Y)],
+					[EnemyRobot.RobotKind.LASER, Vector2(860, 172)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(980, 110)],
+					[EnemyRobot.RobotKind.HEAVY, Vector2(1140, GROUND_Y)],
+					[EnemyRobot.RobotKind.LASER, Vector2(1300, GROUND_Y)],
+					[EnemyRobot.RobotKind.SHIELD, Vector2(1460, GROUND_Y)],
+					[EnemyRobot.RobotKind.HEAVY, Vector2(1640, GROUND_Y)],
+					[EnemyRobot.RobotKind.LASER, Vector2(1760, 156)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(1860, 115)],
+				],
+				"items": [
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(260, 160), WeaponData.WeaponType.LASER],
+					[PickupItem.ItemType.MEDKIT, Vector2(540, 140), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(860, 160), WeaponData.WeaponType.FLAMETHROWER],
+					[PickupItem.ItemType.BOMB_CRATE, Vector2(1180, 138), 0],
+					[PickupItem.ItemType.SHIELD, Vector2(1360, GROUND_Y - 16), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(1500, 158), WeaponData.WeaponType.ROCKET],
+					[PickupItem.ItemType.MEDKIT, Vector2(1900, GROUND_Y - 14), 0],
+					[PickupItem.ItemType.BOMB_CRATE, Vector2(1940, GROUND_Y - 14), 0],
+				],
+			}
+		4:
+			return {
+				"id": 4,
+				"name": "STAGE 4: 설원 기지",
+				"theme": "snow",
+				"boss_kind": StageBoss.BossKind.ICE_FIGHTER,
+				"boss_pos": Vector2(2280.0, 84.0),
+				"platforms": [
+					Vector3(280, 180, 128), Vector3(600, 160, 128), Vector3(920, 180, 96),
+					Vector3(1200, 162, 128), Vector3(1520, 178, 128), Vector3(1800, 164, 96),
+					Vector3(2040, 178, 96), Vector3(2220, 178, 96),
+				],
+				"crates": [420.0, 760.0, 1080.0, 1400.0, 1700.0],
+				"enemies": [
+					[EnemyRobot.RobotKind.JUMPER, Vector2(280, GROUND_Y)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(400, 114)],
+					[EnemyRobot.RobotKind.SHIELD, Vector2(560, GROUND_Y)],
+					[EnemyRobot.RobotKind.JUMPER, Vector2(720, GROUND_Y)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(860, 108)],
+					[EnemyRobot.RobotKind.JUMPER, Vector2(1020, GROUND_Y)],
+					[EnemyRobot.RobotKind.SHIELD, Vector2(1180, GROUND_Y)],
+					[EnemyRobot.RobotKind.LASER, Vector2(1340, GROUND_Y)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(1480, 112)],
+					[EnemyRobot.RobotKind.JUMPER, Vector2(1620, GROUND_Y)],
+					[EnemyRobot.RobotKind.HEAVY, Vector2(1780, GROUND_Y)],
+					[EnemyRobot.RobotKind.JUMPER, Vector2(1880, GROUND_Y)],
+				],
+				"items": [
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(280, 162), WeaponData.WeaponType.SHOTGUN],
+					[PickupItem.ItemType.MEDKIT, Vector2(600, 142), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(920, 162), WeaponData.WeaponType.FLAMETHROWER],
+					[PickupItem.ItemType.SHIELD, Vector2(1200, 144), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(1520, 160), WeaponData.WeaponType.LASER],
+					[PickupItem.ItemType.BOMB_CRATE, Vector2(1800, 146), 0],
+					[PickupItem.ItemType.MEDKIT, Vector2(1900, GROUND_Y - 14), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(1940, GROUND_Y - 14), WeaponData.WeaponType.MACHINE_GUN],
+				],
+			}
+		_:
+			return {
+				"id": 5,
+				"name": "STAGE 5: 우주 기지",
+				"theme": "space",
+				"boss_kind": StageBoss.BossKind.MECHA_DRAGON,
+				"boss_pos": Vector2(2280.0, 98.0),
+				"platforms": [
+					Vector3(280, 178, 128), Vector3(600, 158, 128), Vector3(920, 176, 128),
+					Vector3(1240, 156, 128), Vector3(1560, 174, 128), Vector3(1840, 160, 96),
+					Vector3(2040, 174, 96), Vector3(2220, 174, 96),
+				],
+				"crates": [420.0, 760.0, 1100.0, 1420.0, 1720.0],
+				"enemies": [
+					[EnemyRobot.RobotKind.ELITE, Vector2(300, GROUND_Y)],
+					[EnemyRobot.RobotKind.LASER, Vector2(460, GROUND_Y)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(580, 110)],
+					[EnemyRobot.RobotKind.HEAVY, Vector2(740, GROUND_Y)],
+					[EnemyRobot.RobotKind.ELITE, Vector2(920, 170)],
+					[EnemyRobot.RobotKind.SHIELD, Vector2(1080, GROUND_Y)],
+					[EnemyRobot.RobotKind.LASER, Vector2(1240, 150)],
+					[EnemyRobot.RobotKind.ELITE, Vector2(1400, GROUND_Y)],
+					[EnemyRobot.RobotKind.HEAVY, Vector2(1580, GROUND_Y)],
+					[EnemyRobot.RobotKind.DRONE, Vector2(1700, 108)],
+					[EnemyRobot.RobotKind.ELITE, Vector2(1820, GROUND_Y)],
+					[EnemyRobot.RobotKind.LASER, Vector2(1900, GROUND_Y)],
+				],
+				"items": [
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(280, 160), WeaponData.WeaponType.MACHINE_GUN],
+					[PickupItem.ItemType.SHIELD, Vector2(600, 140), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(920, 158), WeaponData.WeaponType.LASER],
+					[PickupItem.ItemType.MEDKIT, Vector2(1240, 138), 0],
+					[PickupItem.ItemType.WEAPON_CRATE, Vector2(1560, 156), WeaponData.WeaponType.ROCKET],
+					[PickupItem.ItemType.BOMB_CRATE, Vector2(1840, 142), 0],
+					[PickupItem.ItemType.MEDKIT, Vector2(1900, GROUND_Y - 14), 0],
+					[PickupItem.ItemType.SHIELD, Vector2(1940, GROUND_Y - 14), 0],
+				],
+			}

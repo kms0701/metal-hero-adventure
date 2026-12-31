@@ -4,13 +4,16 @@ extends CanvasLayer
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _score_label: Label
+var _stage_label: Label
 var _weapon_label: Label
 var _ammo_label: Label
 var _boss_box: VBoxContainer
+var _boss_lbl: Label
 var _boss_bar: ProgressBar
 var _overlay_panel: PanelContainer
 var _overlay_title: Label
 var _overlay_info: Label
+var _next_btn: Button
 var _retry_btn: Button
 var _title_btn: Button
 var _touch_root: Control
@@ -32,10 +35,10 @@ func _ready() -> void:
 
 
 func _build_top_hud() -> void:
-	# Top-Left: HP & Score & Coins
+	# Top-Left: HP, Score, Coins, Stage
 	var tl := VBoxContainer.new()
-	tl.position = Vector2(8, 6)
-	tl.size = Vector2(150, 54)
+	tl.position = Vector2(8, 5)
+	tl.size = Vector2(158, 60)
 	add_child(tl)
 
 	var hp_row := HBoxContainer.new()
@@ -47,7 +50,7 @@ func _build_top_hud() -> void:
 	hp_row.add_child(_hp_label)
 
 	_hp_bar = ProgressBar.new()
-	_hp_bar.custom_minimum_size = Vector2(86, 10)
+	_hp_bar.custom_minimum_size = Vector2(82, 10)
 	_hp_bar.max_value = GameState.MAX_HP
 	_hp_bar.value = GameState.hp
 	_hp_bar.show_percentage = false
@@ -64,19 +67,26 @@ func _build_top_hud() -> void:
 	_score_label.add_theme_font_size_override("font_size", 9)
 	tl.add_child(_score_label)
 
-	# Top-Center: Boss HP Bar (hidden until boss fight)
+	_stage_label = Label.new()
+	var scfg := StageData.get_stage(GameState.current_stage)
+	_stage_label.text = String(scfg["name"])
+	_stage_label.add_theme_font_size_override("font_size", 8)
+	_stage_label.add_theme_color_override("font_color", Color(0.78, 0.95, 1.0))
+	tl.add_child(_stage_label)
+
+	# Top-Center: Boss HP Bar
 	_boss_box = VBoxContainer.new()
 	_boss_box.position = Vector2(165, 6)
 	_boss_box.size = Vector2(150, 30)
 	_boss_box.visible = false
 	add_child(_boss_box)
 
-	var boss_lbl := Label.new()
-	boss_lbl.text = "BOSS: COMBAT HELI"
-	boss_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_lbl.add_theme_font_size_override("font_size", 9)
-	boss_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
-	_boss_box.add_child(boss_lbl)
+	_boss_lbl = Label.new()
+	_boss_lbl.text = "BOSS"
+	_boss_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_lbl.add_theme_font_size_override("font_size", 9)
+	_boss_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
+	_boss_box.add_child(_boss_lbl)
 
 	_boss_bar = ProgressBar.new()
 	_boss_bar.custom_minimum_size = Vector2(150, 10)
@@ -145,13 +155,11 @@ func _build_touch_controls() -> void:
 	add_child(_touch_root)
 
 	var pad_col := Color(0.12, 0.16, 0.22, 0.58)
-	# Bottom-Left D-Pad (comfortable for left thumb on 16:9 landscape)
 	_add_touch_btn(Vector2(14, 212), Vector2(34, 34), "<", "move_left", pad_col)
 	_add_touch_btn(Vector2(86, 212), Vector2(34, 34), ">", "move_right", pad_col)
 	_add_touch_btn(Vector2(50, 178), Vector2(34, 32), "^", "aim_up", pad_col)
 	_add_touch_btn(Vector2(50, 226), Vector2(34, 32), "v", "crouch", pad_col)
 
-	# Bottom-Right Action Buttons (comfortable for right thumb)
 	_add_touch_btn(Vector2(422, 206), Vector2(46, 46), "A\nFIRE", "fire", Color(0.82, 0.22, 0.24, 0.65))
 	_add_touch_btn(Vector2(368, 216), Vector2(44, 40), "B\nJUMP", "jump", Color(0.2, 0.58, 0.34, 0.65))
 	_add_touch_btn(Vector2(374, 172), Vector2(38, 34), "C\nBOMB", "grenade", Color(0.78, 0.52, 0.14, 0.65))
@@ -160,8 +168,8 @@ func _build_touch_controls() -> void:
 
 func _build_overlay() -> void:
 	_overlay_panel = PanelContainer.new()
-	_overlay_panel.position = Vector2(120, 62)
-	_overlay_panel.size = Vector2(240, 146)
+	_overlay_panel.position = Vector2(105, 58)
+	_overlay_panel.size = Vector2(270, 152)
 	_overlay_panel.visible = false
 	add_child(_overlay_panel)
 
@@ -171,7 +179,7 @@ func _build_overlay() -> void:
 
 	_overlay_title = Label.new()
 	_overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_overlay_title.add_theme_font_size_override("font_size", 16)
+	_overlay_title.add_theme_font_size_override("font_size", 15)
 	vbox.add_child(_overlay_title)
 
 	_overlay_info = Label.new()
@@ -182,6 +190,12 @@ func _build_overlay() -> void:
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	vbox.add_child(btn_row)
+
+	_next_btn = Button.new()
+	_next_btn.text = "다음 스테이지 ▶"
+	_next_btn.visible = false
+	_next_btn.pressed.connect(_on_next_stage_pressed)
+	btn_row.add_child(_next_btn)
 
 	_retry_btn = Button.new()
 	_retry_btn.text = "재도전"
@@ -213,6 +227,7 @@ func _on_weapon_changed(_w: int, _a: int) -> void:
 
 func _on_boss_hp_changed(current_hp: int, max_hp: int, vis: bool) -> void:
 	_boss_box.visible = vis
+	_boss_lbl.text = "BOSS: %s" % GameState.boss_name
 	_boss_bar.max_value = max_hp
 	_boss_bar.value = current_hp
 
@@ -223,16 +238,24 @@ func _on_game_over() -> void:
 	_overlay_title.text = "GAME OVER"
 	_overlay_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
 	_overlay_info.text = "점수: %d  |  코인: %d\n최고 기록: %d" % [GameState.score, GameState.coins, GameState.high_score]
+	_next_btn.visible = false
 	_retry_btn.text = "재도전"
 	_overlay_panel.visible = true
 
 
 func _on_stage_clear() -> void:
-	_overlay_title.text = "STAGE 1 CLEAR!"
+	var has_next := GameState.current_stage < StageData.TOTAL_STAGES
+	_overlay_title.text = "STAGE %d CLEAR!" % GameState.current_stage if has_next else "ALL 5 STAGES CLEAR!"
 	_overlay_title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
 	_overlay_info.text = "보스 격파! (+500점, +100코인)\n최종 점수: %d  |  보유 코인: %d" % [GameState.score, GameState.total_coins]
+	_next_btn.visible = has_next
 	_retry_btn.text = "다시 플레이"
 	_overlay_panel.visible = true
+
+
+func _on_next_stage_pressed() -> void:
+	GameState.advance_stage()
+	get_tree().change_scene_to_file("res://scenes/stage_play.tscn")
 
 
 func _on_retry_pressed() -> void:

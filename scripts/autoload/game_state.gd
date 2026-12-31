@@ -24,6 +24,9 @@ var ammo_map: Dictionary = {
 
 var is_game_over: bool = false
 var is_stage_clear: bool = false
+var current_stage: int = 1
+var unlocked_stage: int = 1
+var boss_name: String = "전투 헬리콥터"
 
 
 func _ready() -> void:
@@ -157,16 +160,24 @@ func trigger_stage_clear() -> void:
 	if is_stage_clear:
 		return
 	is_stage_clear = true
+	if current_stage >= unlocked_stage and unlocked_stage < StageData.TOTAL_STAGES:
+		unlocked_stage = current_stage + 1
 	add_score(500)
 	add_coins(100)
 	save_progress()
 	emit_signal("stage_cleared")
 
 
+func advance_stage() -> void:
+	current_stage = mini(StageData.TOTAL_STAGES, current_stage + 1)
+	reset_run()
+
+
 func save_progress() -> void:
 	var data := {
 		"high_score": high_score,
 		"total_coins": total_coins,
+		"unlocked_stage": unlocked_stage,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -185,3 +196,4 @@ func load_save_data() -> void:
 	if typeof(parsed) == TYPE_DICTIONARY:
 		high_score = int(parsed.get("high_score", 0))
 		total_coins = int(parsed.get("total_coins", 0))
+		unlocked_stage = clampi(int(parsed.get("unlocked_stage", 1)), 1, StageData.TOTAL_STAGES)

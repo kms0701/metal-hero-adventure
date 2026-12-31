@@ -66,7 +66,9 @@ func _handle_hit(target: Node) -> void:
 				Explosion.spawn(get_tree().current_scene, global_position, 1.2, damage, 42.0)
 				queue_free()
 				return
-			if target.has_method("take_damage"):
+			if target.has_method("take_damage_from"):
+				target.take_damage_from(damage, global_position.x, pierce)
+			elif target.has_method("take_damage"):
 				target.take_damage(damage)
 			if not pierce:
 				queue_free()

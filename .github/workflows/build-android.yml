@@ -49,10 +49,14 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
+      - name: Import & Run Unit Tests
+        run: |
+          godot --headless --import
+          godot --headless --path . --quit-after 15 scenes/test_runner.tscn
+
       - name: Export Debug APK
         run: |
           mkdir -p build
-          godot --headless --import
           godot --headless --export-debug "Android" build/metal-hero-adventure.apk
 
       - name: Upload APK Artifact
