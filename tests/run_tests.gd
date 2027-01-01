@@ -225,6 +225,15 @@ func _test_player_and_invincibility() -> void:
 	_assert_eq(p.trigger_tap_reaction(true), Player.TAP_FATIGUE_LINE, "Tap during fatigue shows rest line")
 	_assert_eq(p.tap_streak, 0, "Tap during fatigue does not increment streak")
 
+	# Double Jump tests: 1st ground jump -> 2nd air jump -> 3rd blocked
+	p._spin_timer = 0.0
+	_assert(p.try_jump(true), "1st jump on ground succeeds")
+	_assert_eq(p.jumps_remaining, 1, "1 jump remaining after ground jump")
+	_assert(p.try_jump(false), "2nd jump (Double Jump) in mid-air succeeds")
+	_assert_eq(p.jumps_remaining, 0, "0 jumps remaining after double jump")
+	_assert(p._spin_timer > 0.0, "Double jump triggers spin animation")
+	_assert(not p.try_jump(false), "3rd mid-air jump is blocked")
+
 	container.free()
 
 

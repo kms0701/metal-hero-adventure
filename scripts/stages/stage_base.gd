@@ -2,8 +2,8 @@ class_name StageBase
 extends Node2D
 
 const STAGE_WIDTH := 2400.0
-const GROUND_Y := 196.0
-const PLAYER_START_X := 240.0
+const GROUND_Y := 178.0
+const PLAYER_START_X := 320.0
 const BOSS_TRIGGER_X := 1960.0
 
 var stage_id: int = 0 # 0 = use GameState.current_stage
@@ -65,8 +65,8 @@ func _build_world_geometry(theme: String) -> void:
 	add_child(ground)
 
 	var ground_tex := load("res://assets/sprites/tiles/ground_%s.png" % theme) as Texture2D
-	for i in range(int(STAGE_WIDTH / 32.0) + 2):
-		for row in range(3):
+	for i in range(-6, int(STAGE_WIDTH / 32.0) + 6):
+		for row in range(4):
 			var sp := Sprite2D.new()
 			sp.texture = ground_tex
 			sp.centered = false
@@ -147,12 +147,11 @@ func _spawn_player() -> void:
 	add_child(_player)
 
 	_camera = Camera2D.new()
-	_camera.limit_left = 0
-	_camera.limit_right = int(STAGE_WIDTH)
+	_camera.limit_left = -160
+	_camera.limit_right = int(STAGE_WIDTH + 160)
 	_camera.limit_top = 0
 	_camera.limit_bottom = 270
-	_camera.position_smoothing_enabled = true
-	_camera.position_smoothing_speed = 8.0
+	_camera.position_smoothing_enabled = false
 	_player.add_child(_camera)
 	_camera.make_current()
 

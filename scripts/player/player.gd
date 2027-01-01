@@ -3,6 +3,8 @@ extends CharacterBody2D
 
 const MOVE_SPEED := 128.0
 const JUMP_VELOCITY := -265.0
+const DOUBLE_JUMP_VELOCITY := -245.0
+const MAX_JUMPS := 2
 const GRAVITY := 660.0
 const INVINCIBLE_DURATION := 1.1
 const TAP_STREAK_WINDOW := 0.9
@@ -22,6 +24,7 @@ var facing: int = 1
 var fire_cooldown: float = 0.0
 var grenade_cooldown: float = 0.0
 var invincible_timer: float = 0.0
+var jumps_remaining: int = MAX_JUMPS
 var is_crouching: bool = false
 var is_aiming_up: bool = false
 
@@ -218,7 +221,9 @@ func _physics_process(delta: float) -> void:
 
 	_shield_ring.visible = GameState.has_shield()
 
-	if not is_on_floor():
+	if is_on_floor():
+		jumps_remaining = MAX_JUMPS
+	else:
 		velocity.y += GRAVITY * delta
 
 	var move_dir := Input.get_axis("move_left", "move_right")
@@ -243,9 +248,8 @@ func _physics_process(delta: float) -> void:
 		rect_shape.size = Vector2(14, 24)
 		_col_shape.position = Vector2(0, -12)
 
-	if Input.is_action_just_pressed("jump") and is_on_floor():
-		velocity.y = JUMP_VELOCITY
-		AudioManager.play_sfx("jump")
+	if Input.is_action_just_pressed("jump"):
+		try_jump()
 
 	# Shoot: Auto-fire when enabled (kid-friendly), or manual fire button
 	var wants_fire := GameState.auto_fire or Input.is_action_pressed("fire")
@@ -320,6 +324,22 @@ func _update_animation(delta: float, move_dir: float) -> void:
 		_sprite.texture = _textures["run"][_run_frame]
 	else:
 		_sprite.texture = _textures["idle"]
+
+
+func try_jump(force_grounded: bool = false) -> bool:
+	var grounded := force_grounded or is_on_floor()
+	if grounded:
+		velocity.y = JUMP_VELOCITY
+		jumps_remaining = MAX_JUMPS - 1
+		AudioManager.play_sfx("jump", 0.05)
+		return true
+	if jumps_remaining > 0:
+		velocity.y = DOUBLE_JUMP_VELOCITY
+		jumps_remaining -= 1
+		_spin_timer = 0.28
+		AudioManager.play_sfx("jump", 0.22)
+		return true
+	return false
 
 
 func _shoot() -> void:
