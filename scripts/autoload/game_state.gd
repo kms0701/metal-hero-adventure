@@ -17,6 +17,7 @@ var total_coins: int = 0
 var high_score: int = 0
 var grenades: int = 5
 var shield_time: float = 0.0
+var auto_fire: bool = true
 
 var current_weapon: int = WeaponData.WeaponType.PISTOL
 var ammo_map: Dictionary = {
@@ -28,9 +29,12 @@ var is_stage_clear: bool = false
 var current_stage: int = 1
 var unlocked_stage: int = 1
 var hidden_unlocked: Array[int] = []
+var stage_stars: Dictionary = {} # stage_id (String) -> best stars (1..3)
 var boss_name: String = "전투 헬리콥터"
 var last_clear_score_reward: int = 500
 var last_clear_coin_reward: int = 100
+var last_clear_score_bonus_coins: int = 0
+var last_clear_stars: int = 1
 
 
 func _ready() -> void:
@@ -124,6 +128,7 @@ func pickup_weapon(weapon_type: int) -> void:
 		ammo_map[weapon_type] = -1
 	else:
 		ammo_map[weapon_type] = ammo_map.get(weapon_type, 0) + default_ammo
+	# Auto-switch immediately to newly acquired weapon
 	current_weapon = weapon_type
 	emit_signal("weapon_changed", current_weapon, ammo_map[current_weapon])
 	emit_signal("stats_changed")
@@ -160,6 +165,24 @@ func cycle_weapon() -> void:
 	current_weapon = owned[(idx + 1) % owned.size()]
 	emit_signal("weapon_changed", current_weapon, get_current_ammo())
 	emit_signal("stats_changed")
+
+
+func get_stage_stars(final_score: int) -> int:
+	if final_score >= 900:
+		return 3
+	if final_score >= 650:
+		return 2
+	return 1
+
+
+func get_hero_rank() -> String:
+	if high_score >= 5000:
+		return "전설의 메탈 히어로"
+	if high_score >= 3000:
+		return "에이스 히어로"
+	if high_score >= 1000:
+		return "정예 요원"
+	return "신입 요원"
 
 
 func is_hidden_unlocked(stage_id: int) -> bool:
@@ -204,7 +227,13 @@ func trigger_stage_clear() -> void:
 			unlock_hidden_stage(103)
 
 	add_score(last_clear_score_reward)
-	add_coins(last_clear_coin_reward)
+	# Score Utility: Star Rating (1~3 stars) + Score-to-Coin bonus (score / 10)
+	last_clear_stars = get_stage_stars(score)
+	var key := str(current_stage)
+	stage_stars[key] = maxi(int(stage_stars.get(key, 0)), last_clear_stars)
+	last_clear_score_bonus_coins = int(score / 10)
+
+	add_coins(last_clear_coin_reward + last_clear_score_bonus_coins)
 	save_progress()
 	emit_signal("stage_cleared")
 
@@ -225,6 +254,8 @@ func save_progress() -> void:
 		"total_coins": total_coins,
 		"unlocked_stage": unlocked_stage,
 		"hidden_unlocked": hidden_unlocked,
+		"stage_stars": stage_stars,
+		"auto_fire": auto_fire,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -244,6 +275,10 @@ func load_save_data() -> void:
 		high_score = int(parsed.get("high_score", 0))
 		total_coins = int(parsed.get("total_coins", 0))
 		unlocked_stage = clampi(int(parsed.get("unlocked_stage", 1)), 1, StageData.TOTAL_STAGES)
+		auto_fire = bool(parsed.get("auto_fire", true))
+		var saved_stars = parsed.get("stage_stars", {})
+		if typeof(saved_stars) == TYPE_DICTIONARY:
+			stage_stars = saved_stars.duplicate()
 		hidden_unlocked.clear()
 		var saved_hidden = parsed.get("hidden_unlocked", [])
 		if typeof(saved_hidden) == TYPE_ARRAY:

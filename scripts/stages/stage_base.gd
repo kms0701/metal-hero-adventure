@@ -176,6 +176,7 @@ func _spawn_enemies_and_items() -> void:
 func _spawn_boss() -> void:
 	_boss = StageBoss.new()
 	_boss.boss_kind = int(_stage_cfg["boss_kind"])
+	_boss.enable_phase2 = GameState.current_stage >= 6
 	_boss.ground_y = GROUND_Y
 	_boss.global_position = _stage_cfg["boss_pos"]
 	add_child(_boss)

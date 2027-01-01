@@ -60,6 +60,7 @@ var boss_name: String = "전투 헬리콥터"
 var max_hp: int = 450
 var hp: int = 450
 var active: bool = false
+var enable_phase2: bool = true
 var enraged: bool = false
 var arena_left: float = 0.0
 var arena_right: float = 400.0
@@ -228,7 +229,7 @@ func take_damage(amount: int) -> void:
 	AudioManager.play_sfx("hit_enemy", 0.08)
 	GameState.emit_signal("boss_hp_changed", hp, max_hp, true)
 
-	if not enraged and hp <= max_hp / 2:
+	if enable_phase2 and not enraged and hp <= max_hp / 2:
 		enraged = true
 		if get_parent():
 			Explosion.spawn(get_parent(), global_position + Vector2(12, 8), 1.3, 0, 0.0)

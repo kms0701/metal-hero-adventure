@@ -6,6 +6,7 @@ var damage: int = 12
 var is_player_bullet: bool = true
 var pierce: bool = false
 var explosive: bool = false
+var explosion_radius: float = 42.0
 var lifetime: float = 1.2
 var sprite_path: String = "res://assets/sprites/projectiles/bullet_player.png"
 var _hit_ids: Dictionary = {}
@@ -63,7 +64,7 @@ func _handle_hit(target: Node) -> void:
 		if target.is_in_group("enemies"):
 			_hit_ids[tid] = true
 			if explosive:
-				Explosion.spawn(get_tree().current_scene, global_position, 1.2, damage, 42.0)
+				Explosion.spawn(get_tree().current_scene, global_position, 1.2, damage, explosion_radius)
 				queue_free()
 				return
 			if target.has_method("take_damage_from"):
@@ -74,7 +75,7 @@ func _handle_hit(target: Node) -> void:
 				queue_free()
 		elif target.is_in_group("world"):
 			if explosive:
-				Explosion.spawn(get_tree().current_scene, global_position, 1.1, damage, 40.0)
+				Explosion.spawn(get_tree().current_scene, global_position, 1.1, damage, explosion_radius)
 			queue_free()
 	else:
 		if target.is_in_group("player"):

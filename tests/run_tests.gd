@@ -65,6 +65,16 @@ func _test_weapon_data() -> void:
 	var fallback := WeaponData.get_spec(9999)
 	_assert_eq(fallback["id"], WeaponData.WeaponType.PISTOL, "Unknown weapon falls back to PISTOL")
 
+	# Weapon balance verification: specials 80~105 DPS, total damage 850~1300
+	for wtype in expected_types:
+		if wtype == WeaponData.WeaponType.PISTOL:
+			_assert_eq(WeaponData.get_total_damage(wtype), -1, "Pistol has infinite total damage")
+			continue
+		var dps := WeaponData.get_dps(wtype)
+		var tot := WeaponData.get_total_damage(wtype)
+		_assert(dps >= 80.0 and dps <= 105.0, "Weapon %d balanced DPS (got %.1f)" % [wtype, dps])
+		_assert(tot >= 850 and tot <= 1300, "Weapon %d balanced total damage (got %d)" % [wtype, tot])
+
 
 func _test_game_state_and_hidden_unlocks() -> void:
 	GameState.current_stage = 1
@@ -90,7 +100,7 @@ func _test_game_state_and_hidden_unlocks() -> void:
 
 	GameState.pickup_weapon(WeaponData.WeaponType.ROCKET)
 	_assert_eq(GameState.current_weapon, WeaponData.WeaponType.ROCKET, "Rocket equipped")
-	for i in range(20):
+	for i in range(24):
 		GameState.consume_ammo()
 	_assert_eq(GameState.current_weapon, WeaponData.WeaponType.PISTOL, "Empty weapon reverts to PISTOL")
 
@@ -111,12 +121,17 @@ func _test_game_state_and_hidden_unlocks() -> void:
 	GameState.trigger_stage_clear()
 	_assert(GameState.is_hidden_unlocked(103), "Hidden 103 unlocks on Stage 20 clear")
 
-	# Hidden Mission bonus rewards (Hidden 103: +3000 score, +500 coins)
+	# Hidden Mission bonus rewards + Score-to-Coin conversion (3000 / 10 = +300 bonus coins -> 800 total)
 	GameState.current_stage = 103
 	GameState.reset_run()
 	GameState.trigger_stage_clear()
 	_assert_eq(GameState.score, 3000, "Hidden 103 clear awards 3000 score")
-	_assert_eq(GameState.coins, 500, "Hidden 103 clear awards 500 coins")
+	_assert_eq(GameState.last_clear_score_bonus_coins, 300, "Score converts to 300 bonus coins")
+	_assert_eq(GameState.coins, 800, "Hidden 103 clear awards 500 base + 300 score bonus coins")
+	_assert_eq(GameState.last_clear_stars, 3, "3000 score earns 3 stars")
+	_assert_eq(GameState.get_stage_stars(500), 1, "500 score earns 1 star")
+	_assert_eq(GameState.get_stage_stars(700), 2, "700 score earns 2 stars")
+	_assert_eq(GameState.get_hero_rank(), "에이스 히어로", "3000 high score earns 에이스 히어로 rank")
 
 	# Save & load persistence including hidden_unlocked
 	GameState.high_score = 9876

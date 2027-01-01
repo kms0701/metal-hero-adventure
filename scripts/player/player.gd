@@ -109,15 +109,16 @@ func _physics_process(delta: float) -> void:
 		velocity.y = JUMP_VELOCITY
 		AudioManager.play_sfx("jump")
 
-	# Shoot (supports hold-to-autofire + shoot while moving/jumping)
-	if Input.is_action_pressed("fire") and fire_cooldown <= 0.0:
+	# Shoot: Auto-fire when enabled (kid-friendly), or manual fire button
+	var wants_fire := GameState.auto_fire or Input.is_action_pressed("fire")
+	if wants_fire and fire_cooldown <= 0.0:
 		_shoot()
 
 	# Grenade
 	if Input.is_action_just_pressed("grenade") and grenade_cooldown <= 0.0:
 		_throw_grenade()
 
-	# Weapon Switch
+	# Keyboard optional weapon switch (touch uses automatic weapon switching)
 	if Input.is_action_just_pressed("switch_weapon"):
 		GameState.cycle_weapon()
 		AudioManager.play_sfx("pickup_weapon", 0.04)
@@ -174,6 +175,7 @@ func _shoot() -> void:
 		bullet.velocity = dir * float(spec["speed"])
 		bullet.pierce = bool(spec["pierce"])
 		bullet.explosive = bool(spec["explosive"])
+		bullet.explosion_radius = float(spec.get("explosion_radius", 42.0))
 		bullet.lifetime = float(spec["lifetime"])
 		bullet.sprite_path = String(spec["sprite"])
 		bullet.global_position = global_position + muzzle_offset

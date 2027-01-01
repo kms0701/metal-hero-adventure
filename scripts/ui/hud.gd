@@ -7,6 +7,7 @@ var _score_label: Label
 var _stage_label: Label
 var _weapon_label: Label
 var _ammo_label: Label
+var _auto_btn: Button
 var _boss_box: VBoxContainer
 var _boss_lbl: Label
 var _boss_bar: ProgressBar
@@ -17,6 +18,7 @@ var _next_btn: Button
 var _retry_btn: Button
 var _title_btn: Button
 var _touch_root: Control
+var _manual_fire_group: Control
 
 
 func _ready() -> void:
@@ -38,7 +40,7 @@ func _build_top_hud() -> void:
 	# Top-Left: HP, Score, Coins, Stage
 	var tl := VBoxContainer.new()
 	tl.position = Vector2(8, 5)
-	tl.size = Vector2(158, 60)
+	tl.size = Vector2(165, 60)
 	add_child(tl)
 
 	var hp_row := HBoxContainer.new()
@@ -96,10 +98,10 @@ func _build_top_hud() -> void:
 	_boss_bar.add_theme_stylebox_override("fill", bfill)
 	_boss_box.add_child(_boss_bar)
 
-	# Top-Right: Current Weapon, Ammo, Grenades
+	# Top-Right: Current Weapon, Ammo, Auto-Fire Toggle
 	var tr := VBoxContainer.new()
-	tr.position = Vector2(338, 6)
-	tr.size = Vector2(134, 48)
+	tr.position = Vector2(332, 5)
+	tr.size = Vector2(140, 62)
 	add_child(tr)
 
 	_weapon_label = Label.new()
@@ -115,6 +117,12 @@ func _build_top_hud() -> void:
 	_ammo_label.add_theme_font_size_override("font_size", 9)
 	tr.add_child(_ammo_label)
 
+	_auto_btn = Button.new()
+	_auto_btn.add_theme_font_size_override("font_size", 8)
+	_auto_btn.custom_minimum_size = Vector2(84, 18)
+	_auto_btn.pressed.connect(_on_toggle_auto_fire)
+	tr.add_child(_auto_btn)
+
 
 func _make_btn_tex(w: int, h: int, fill: Color, border: Color) -> ImageTexture:
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
@@ -128,14 +136,14 @@ func _make_btn_tex(w: int, h: int, fill: Color, border: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-func _add_touch_btn(pos: Vector2, size: Vector2, text: String, action: String, color: Color) -> void:
+func _add_touch_btn(parent: Control, pos: Vector2, size: Vector2, text: String, action: String, color: Color) -> void:
 	var btn := TouchScreenButton.new()
 	btn.position = pos
 	btn.action = action
-	btn.passby_press = (action in ["move_left", "move_right", "aim_up", "crouch"])
-	btn.texture_normal = _make_btn_tex(int(size.x), int(size.y), color, Color(1, 1, 1, 0.55))
-	btn.texture_pressed = _make_btn_tex(int(size.x), int(size.y), color.lightened(0.28), Color(1, 1, 1, 0.9))
-	_touch_root.add_child(btn)
+	btn.passby_press = (action in ["move_left", "move_right", "aim_up"])
+	btn.texture_normal = _make_btn_tex(int(size.x), int(size.y), color, Color(1, 1, 1, 0.6))
+	btn.texture_pressed = _make_btn_tex(int(size.x), int(size.y), color.lightened(0.28), Color(1, 1, 1, 0.95))
+	parent.add_child(btn)
 
 	var lbl := Label.new()
 	lbl.text = text
@@ -143,9 +151,9 @@ func _add_touch_btn(pos: Vector2, size: Vector2, text: String, action: String, c
 	lbl.size = size
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.add_theme_font_size_override("font_size", 11)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_touch_root.add_child(lbl)
+	parent.add_child(lbl)
 
 
 func _build_touch_controls() -> void:
@@ -154,22 +162,29 @@ func _build_touch_controls() -> void:
 	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_touch_root)
 
-	var pad_col := Color(0.12, 0.16, 0.22, 0.58)
-	_add_touch_btn(Vector2(14, 212), Vector2(34, 34), "<", "move_left", pad_col)
-	_add_touch_btn(Vector2(86, 212), Vector2(34, 34), ">", "move_right", pad_col)
-	_add_touch_btn(Vector2(50, 178), Vector2(34, 32), "^", "aim_up", pad_col)
-	_add_touch_btn(Vector2(50, 226), Vector2(34, 32), "v", "crouch", pad_col)
+	# Kid-friendly simplified 2-thumb layout (5 big buttons with Auto-Fire ON):
+	# Left thumb: Big Left, Right, and optional Aim-Up
+	var pad_col := Color(0.12, 0.16, 0.22, 0.62)
+	_add_touch_btn(_touch_root, Vector2(14, 210), Vector2(46, 44), "◀", "move_left", pad_col)
+	_add_touch_btn(_touch_root, Vector2(72, 210), Vector2(46, 44), "▶", "move_right", pad_col)
+	_add_touch_btn(_touch_root, Vector2(43, 168), Vector2(46, 36), "▲ UP", "aim_up", pad_col)
 
-	_add_touch_btn(Vector2(422, 206), Vector2(46, 46), "A\nFIRE", "fire", Color(0.82, 0.22, 0.24, 0.65))
-	_add_touch_btn(Vector2(368, 216), Vector2(44, 40), "B\nJUMP", "jump", Color(0.2, 0.58, 0.34, 0.65))
-	_add_touch_btn(Vector2(374, 172), Vector2(38, 34), "C\nBOMB", "grenade", Color(0.78, 0.52, 0.14, 0.65))
-	_add_touch_btn(Vector2(422, 166), Vector2(44, 30), "WPN", "switch_weapon", Color(0.22, 0.42, 0.72, 0.65))
+	# Right thumb: Big JUMP + BOMB (Weapons auto-switch & Auto-Fire handles shooting!)
+	_add_touch_btn(_touch_root, Vector2(410, 204), Vector2(56, 52), "JUMP", "jump", Color(0.2, 0.58, 0.34, 0.7))
+	_add_touch_btn(_touch_root, Vector2(348, 212), Vector2(52, 44), "BOMB", "grenade", Color(0.78, 0.52, 0.14, 0.7))
+
+	# Optional manual FIRE button (shown only if user toggles AUTO-FIRE OFF)
+	_manual_fire_group = Control.new()
+	_manual_fire_group.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_manual_fire_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_touch_root.add_child(_manual_fire_group)
+	_add_touch_btn(_manual_fire_group, Vector2(412, 152), Vector2(52, 44), "FIRE", "fire", Color(0.82, 0.22, 0.24, 0.7))
 
 
 func _build_overlay() -> void:
 	_overlay_panel = PanelContainer.new()
-	_overlay_panel.position = Vector2(105, 58)
-	_overlay_panel.size = Vector2(270, 152)
+	_overlay_panel.position = Vector2(92, 50)
+	_overlay_panel.size = Vector2(296, 168)
 	_overlay_panel.visible = false
 	add_child(_overlay_panel)
 
@@ -179,12 +194,12 @@ func _build_overlay() -> void:
 
 	_overlay_title = Label.new()
 	_overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_overlay_title.add_theme_font_size_override("font_size", 15)
+	_overlay_title.add_theme_font_size_override("font_size", 14)
 	vbox.add_child(_overlay_title)
 
 	_overlay_info = Label.new()
 	_overlay_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_overlay_info.add_theme_font_size_override("font_size", 10)
+	_overlay_info.add_theme_font_size_override("font_size", 9)
 	vbox.add_child(_overlay_info)
 
 	var btn_row := HBoxContainer.new()
@@ -208,6 +223,12 @@ func _build_overlay() -> void:
 	btn_row.add_child(_title_btn)
 
 
+func _on_toggle_auto_fire() -> void:
+	GameState.auto_fire = not GameState.auto_fire
+	GameState.save_progress()
+	_refresh()
+
+
 func _refresh() -> void:
 	_hp_bar.value = GameState.hp
 	var shield_tag := " [SHIELD]" if GameState.has_shield() else ""
@@ -219,6 +240,9 @@ func _refresh() -> void:
 	var ammo := GameState.get_current_ammo()
 	var ammo_str := "INF" if ammo < 0 else str(ammo)
 	_ammo_label.text = "AMMO %s  BOMB %d" % [ammo_str, GameState.grenades]
+
+	_auto_btn.text = "자동사격: ON" if GameState.auto_fire else "자동사격: OFF"
+	_manual_fire_group.visible = not GameState.auto_fire
 
 
 func _on_weapon_changed(_w: int, _a: int) -> void:
@@ -237,7 +261,12 @@ func _on_game_over() -> void:
 	AudioManager.play_sfx("game_over", 0.0)
 	_overlay_title.text = "GAME OVER"
 	_overlay_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
-	_overlay_info.text = "점수: %d  |  코인: %d\n최고 기록: %d" % [GameState.score, GameState.coins, GameState.high_score]
+	_overlay_info.text = "점수: %d  |  코인: %d\n등급: %s (최고 %d점)" % [
+		GameState.score,
+		GameState.coins,
+		GameState.get_hero_rank(),
+		GameState.high_score,
+	]
 	_next_btn.visible = false
 	_retry_btn.text = "재도전"
 	_overlay_panel.visible = true
@@ -246,18 +275,19 @@ func _on_game_over() -> void:
 func _on_stage_clear() -> void:
 	var is_hidden := StageData.is_hidden_stage(GameState.current_stage)
 	var has_next := (not is_hidden) and GameState.current_stage < StageData.TOTAL_STAGES
+	var stars_str := "★".repeat(GameState.last_clear_stars) + "☆".repeat(3 - GameState.last_clear_stars)
 	if is_hidden:
-		_overlay_title.text = "★ HIDDEN MISSION CLEAR! ★"
+		_overlay_title.text = "★ HIDDEN CLEAR! %s" % stars_str
 	elif has_next:
-		_overlay_title.text = "STAGE %d CLEAR!" % GameState.current_stage
+		_overlay_title.text = "STAGE %d CLEAR! %s" % [GameState.current_stage, stars_str]
 	else:
-		_overlay_title.text = "ALL %d STAGES CLEAR!" % StageData.TOTAL_STAGES
+		_overlay_title.text = "ALL %d CLEAR! %s" % [StageData.TOTAL_STAGES, stars_str]
 	_overlay_title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
-	_overlay_info.text = "보스 격파! (+%d점, +%d코인)\n최종 점수: %d  |  보유 코인: %d" % [
-		GameState.last_clear_score_reward,
-		GameState.last_clear_coin_reward,
+	_overlay_info.text = "점수: %d → 점수 보너스 +%d코인!\n클리어 보상 +%d코인  |  랭크: %s" % [
 		GameState.score,
-		GameState.total_coins,
+		GameState.last_clear_score_bonus_coins,
+		GameState.last_clear_coin_reward,
+		GameState.get_hero_rank(),
 	]
 	_next_btn.visible = has_next
 	_retry_btn.text = "다시 플레이"

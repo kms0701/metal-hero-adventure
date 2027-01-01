@@ -46,7 +46,8 @@ func _ready() -> void:
 	vbox.add_child(title)
 
 	var record := Label.new()
-	record.text = "최고 점수: %d  |  코인: %d  |  스테이지: %d/%d  |  히든: %d/3" % [
+	record.text = "[%s] 최고 %d점 | 코인 %d | 스테이지 %d/%d | 히든 %d/3" % [
+		GameState.get_hero_rank(),
 		GameState.high_score,
 		GameState.total_coins,
 		GameState.unlocked_stage,
