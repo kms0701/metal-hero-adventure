@@ -174,6 +174,22 @@ func _test_player_and_invincibility() -> void:
 	p.take_damage(15)
 	_assert_eq(GameState.hp, 85, "Second hit blocked during invincibility")
 
+	# Repeated-tap speech & actions (1..5 taps)
+	var coins_before: int = GameState.coins
+	var line1 := p.trigger_tap_reaction()
+	_assert(line1.length() > 0, "1st tap displays speech line")
+	_assert_eq(p.tap_streak, 1, "tap_streak is 1")
+	p.trigger_tap_reaction()
+	_assert_eq(p.tap_streak, 2, "tap_streak is 2")
+	p.trigger_tap_reaction()
+	_assert_eq(p.tap_streak, 3, "tap_streak is 3")
+	_assert(p._spin_timer > 0.0, "3rd tap triggers 360 backflip spin action")
+	p.trigger_tap_reaction()
+	_assert(p._rainbow_timer > 0.0, "4th tap triggers rainbow hero power pose")
+	p.trigger_tap_reaction()
+	_assert_eq(GameState.coins, coins_before + 1, "5th tap awards +1 bonus coin")
+	_assert_eq(p.tap_streak, 0, "5th tap resets tap_streak to 0")
+
 	container.free()
 
 

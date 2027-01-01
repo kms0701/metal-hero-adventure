@@ -5,6 +5,15 @@ const MOVE_SPEED := 128.0
 const JUMP_VELOCITY := -265.0
 const GRAVITY := 660.0
 const INVINCIBLE_DURATION := 1.1
+const TAP_STREAK_WINDOW := 0.9
+const TAP_HIT_RADIUS := 28.0
+const MAX_TAP_BONUS_COINS := 3
+
+const TAP_LINES_TIER1 := ["안녕!", "출격 준비!", "메탈 히어로!"]
+const TAP_LINES_TIER2 := ["간지러워요! 히히", "한 번 더!", "로봇들 비켜!"]
+const TAP_LINES_TIER3 := ["우와~ 공중제비!", "빙글빙글~!", "멋지죠?!"]
+const TAP_LINES_TIER4 := ["슈퍼 히어로 파워!", "나한테 맡겨!", "파이팅!!"]
+const TAP_LINES_TIER5 := ["히히! 신난다!! ★", "최고의 팀장님! ★", "보너스 코인! ★"]
 
 var facing: int = 1
 var fire_cooldown: float = 0.0
@@ -13,9 +22,21 @@ var invincible_timer: float = 0.0
 var is_crouching: bool = false
 var is_aiming_up: bool = false
 
+# Repeated-tap interactive reaction state
+var tap_streak: int = 0
+var last_speech_text: String = ""
+var _tap_reset_timer: float = 0.0
+var _speech_timer: float = 0.0
+var _spin_timer: float = 0.0
+var _bounce_timer: float = 0.0
+var _rainbow_timer: float = 0.0
+var _tap_bonus_count: int = 0
+
 var _sprite: Sprite2D
 var _shield_ring: Node2D
 var _col_shape: CollisionShape2D
+var _speech_panel: PanelContainer
+var _speech_label: Label
 var _textures: Dictionary = {}
 var _anim_timer: float = 0.0
 var _run_frame: int = 0
@@ -57,8 +78,102 @@ func _ready() -> void:
 	_shield_ring.visible = false
 	add_child(_shield_ring)
 
+	_build_speech_bubble()
+
+
+func _build_speech_bubble() -> void:
+	_speech_panel = PanelContainer.new()
+	_speech_panel.position = Vector2(-54, -56)
+	_speech_panel.custom_minimum_size = Vector2(108, 18)
+	_speech_panel.visible = false
+	_speech_panel.z_index = 20
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(1.0, 1.0, 1.0, 0.94)
+	style.border_color = Color(0.12, 0.14, 0.2, 1.0)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	style.content_margin_top = 1
+	style.content_margin_bottom = 1
+	_speech_panel.add_theme_stylebox_override("panel", style)
+	add_child(_speech_panel)
+
+	_speech_label = Label.new()
+	_speech_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speech_label.add_theme_font_size_override("font_size", 8)
+	_speech_label.add_theme_color_override("font_color", Color(0.1, 0.12, 0.18))
+	_speech_panel.add_child(_speech_label)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if GameState.is_game_over or GameState.is_stage_clear:
+		return
+	var tapped := false
+	if event is InputEventScreenTouch and event.pressed:
+		tapped = true
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		tapped = true
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
+		trigger_tap_reaction()
+		return
+
+	if tapped:
+		var world_pos := get_global_mouse_position()
+		if world_pos.distance_to(global_position + Vector2(0, -16)) <= TAP_HIT_RADIUS:
+			trigger_tap_reaction()
+
+
+func trigger_tap_reaction() -> String:
+	if _tap_reset_timer > 0.0:
+		tap_streak += 1
+	else:
+		tap_streak = 1
+	_tap_reset_timer = TAP_STREAK_WINDOW
+	_speech_timer = 1.6
+	_bounce_timer = 0.24
+
+	var line := ""
+	if tap_streak == 1:
+		line = TAP_LINES_TIER1[randi() % TAP_LINES_TIER1.size()]
+		AudioManager.play_sfx("pickup_coin", 0.12)
+	elif tap_streak == 2:
+		line = TAP_LINES_TIER2[randi() % TAP_LINES_TIER2.size()]
+		AudioManager.play_sfx("jump", 0.18)
+	elif tap_streak == 3:
+		# 3-tap action: 360-degree backflip spin + mini hop!
+		line = TAP_LINES_TIER3[randi() % TAP_LINES_TIER3.size()]
+		_spin_timer = 0.42
+		if is_on_floor():
+			velocity.y = -155.0
+		AudioManager.play_sfx("pickup_item", 0.1)
+	elif tap_streak == 4:
+		# 4-tap action: Hero power pose + sparkle!
+		line = TAP_LINES_TIER4[randi() % TAP_LINES_TIER4.size()]
+		_rainbow_timer = 0.65
+		AudioManager.play_sfx("pickup_weapon", 0.08)
+	else:
+		# 5+ tap action: Rainbow dance spin + bonus coin (up to 3 per stage)
+		line = TAP_LINES_TIER5[randi() % TAP_LINES_TIER5.size()]
+		_spin_timer = 0.52
+		_rainbow_timer = 0.9
+		if is_on_floor():
+			velocity.y = -185.0
+		if _tap_bonus_count < MAX_TAP_BONUS_COINS:
+			_tap_bonus_count += 1
+			GameState.add_coins(1)
+		AudioManager.play_sfx("pickup_weapon", 0.15)
+		tap_streak = 0
+
+	last_speech_text = line
+	_speech_label.text = line
+	_speech_panel.visible = true
+	return line
+
 
 func _physics_process(delta: float) -> void:
+	_update_tap_fx(delta)
+
 	if GameState.is_game_over or GameState.is_stage_clear:
 		velocity.x = 0.0
 		velocity.y += GRAVITY * delta
@@ -76,11 +191,9 @@ func _physics_process(delta: float) -> void:
 
 	_shield_ring.visible = GameState.has_shield()
 
-	# Gravity
 	if not is_on_floor():
 		velocity.y += GRAVITY * delta
 
-	# Movement & Aiming
 	var move_dir := Input.get_axis("move_left", "move_right")
 	is_aiming_up = Input.is_action_pressed("aim_up")
 	is_crouching = Input.is_action_pressed("crouch") and is_on_floor() and absf(move_dir) < 0.1
@@ -95,7 +208,6 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_dir * MOVE_SPEED
 
-	# Adjust hitbox height when crouching
 	var rect_shape := _col_shape.shape as RectangleShape2D
 	if is_crouching:
 		rect_shape.size = Vector2(14, 16)
@@ -104,7 +216,6 @@ func _physics_process(delta: float) -> void:
 		rect_shape.size = Vector2(14, 24)
 		_col_shape.position = Vector2(0, -12)
 
-	# Jump
 	if Input.is_action_just_pressed("jump") and is_on_floor():
 		velocity.y = JUMP_VELOCITY
 		AudioManager.play_sfx("jump")
@@ -114,17 +225,52 @@ func _physics_process(delta: float) -> void:
 	if wants_fire and fire_cooldown <= 0.0:
 		_shoot()
 
-	# Grenade
 	if Input.is_action_just_pressed("grenade") and grenade_cooldown <= 0.0:
 		_throw_grenade()
 
-	# Keyboard optional weapon switch (touch uses automatic weapon switching)
 	if Input.is_action_just_pressed("switch_weapon"):
 		GameState.cycle_weapon()
 		AudioManager.play_sfx("pickup_weapon", 0.04)
 
 	move_and_slide()
 	_update_animation(delta, move_dir)
+
+
+func _update_tap_fx(delta: float) -> void:
+	if _tap_reset_timer > 0.0:
+		_tap_reset_timer = maxf(0.0, _tap_reset_timer - delta)
+		if _tap_reset_timer == 0.0:
+			tap_streak = 0
+
+	if _speech_timer > 0.0:
+		_speech_timer = maxf(0.0, _speech_timer - delta)
+		_speech_panel.position.y = -56.0 - sin(_speech_timer * 6.0) * 2.0
+		if _speech_timer == 0.0:
+			_speech_panel.visible = false
+
+	if _spin_timer > 0.0:
+		_spin_timer = maxf(0.0, _spin_timer - delta)
+		_sprite.rotation += TAU * 2.4 * delta * float(facing)
+		if _spin_timer == 0.0:
+			_sprite.rotation = 0.0
+	else:
+		_sprite.rotation = 0.0
+
+	if _bounce_timer > 0.0:
+		_bounce_timer = maxf(0.0, _bounce_timer - delta)
+		var s := 1.0 + sin((_bounce_timer / 0.24) * PI) * 0.22
+		_sprite.scale = Vector2(2.0 - s, s)
+	else:
+		_sprite.scale = Vector2.ONE
+
+	if _rainbow_timer > 0.0:
+		_rainbow_timer = maxf(0.0, _rainbow_timer - delta)
+		var hue := fmod(_rainbow_timer * 3.0, 1.0)
+		var c := Color.from_hsv(hue, 0.45, 1.0)
+		c.a = _sprite.modulate.a
+		_sprite.modulate = c
+	elif invincible_timer <= 0.0:
+		_sprite.modulate = Color.WHITE
 
 
 func _update_animation(delta: float, move_dir: float) -> void:

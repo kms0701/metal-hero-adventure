@@ -1,8 +1,22 @@
 extends Control
 
+const HERO_LINES := [
+	"안녕! 출격할까?",
+	"간지러워요! 히히",
+	"우와~ 공중제비!",
+	"슈퍼 히어로 파워!",
+	"최고의 팀장님! ★",
+]
+
 var _tab_mode: int = 0 # 0: Stage 1-10, 1: Stage 11-20, 2: Hidden Missions
 var _stage_grid: GridContainer
 var _info_label: Label
+var _hero_btn: TextureButton
+var _hero_bubble: PanelContainer
+var _hero_bubble_lbl: Label
+var _hero_tap_count: int = 0
+var _hero_spin_timer: float = 0.0
+var _hero_bubble_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -25,12 +39,34 @@ func _ready() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 
-	var hero := TextureRect.new()
-	hero.texture = load("res://assets/sprites/player/idle.png") as Texture2D
-	hero.position = Vector2(14, 102)
-	hero.size = Vector2(68, 80)
-	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	add_child(hero)
+	# Interactive tappable Hero preview on the Title Screen!
+	_hero_btn = TextureButton.new()
+	_hero_btn.texture_normal = load("res://assets/sprites/player/idle.png") as Texture2D
+	_hero_btn.position = Vector2(14, 106)
+	_hero_btn.size = Vector2(68, 80)
+	_hero_btn.pivot_offset = Vector2(34, 40)
+	_hero_btn.ignore_texture_size = true
+	_hero_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	_hero_btn.pressed.connect(_on_hero_tapped)
+	add_child(_hero_btn)
+
+	_hero_bubble = PanelContainer.new()
+	_hero_bubble.position = Vector2(6, 78)
+	_hero_bubble.custom_minimum_size = Vector2(88, 18)
+	_hero_bubble.visible = false
+	var bstyle := StyleBoxFlat.new()
+	bstyle.bg_color = Color(1.0, 1.0, 1.0, 0.95)
+	bstyle.border_color = Color(0.12, 0.14, 0.2)
+	bstyle.set_border_width_all(1)
+	bstyle.set_corner_radius_all(4)
+	_hero_bubble.add_theme_stylebox_override("panel", bstyle)
+	add_child(_hero_bubble)
+
+	_hero_bubble_lbl = Label.new()
+	_hero_bubble_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hero_bubble_lbl.add_theme_font_size_override("font_size", 8)
+	_hero_bubble_lbl.add_theme_color_override("font_color", Color(0.1, 0.12, 0.18))
+	_hero_bubble.add_child(_hero_bubble_lbl)
 
 	var vbox := VBoxContainer.new()
 	vbox.position = Vector2(88, 10)
@@ -67,7 +103,6 @@ func _ready() -> void:
 	start_btn.pressed.connect(func(): _launch_stage(GameState.current_stage))
 	vbox.add_child(start_btn)
 
-	# Tab Row: Stage 1-10 | Stage 11-20 | ★ 히든 미션
 	var tab_row := HBoxContainer.new()
 	tab_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	vbox.add_child(tab_row)
@@ -91,12 +126,42 @@ func _ready() -> void:
 	vbox.add_child(_stage_grid)
 
 	_info_label = Label.new()
-	_info_label.text = "이동: 터치패드/WASD | 발사: A/Z·J | 점프: B/Space | 수류탄: C/L | 무기: WPN/Q"
+	_info_label.text = "왼쪽 캐릭터를 연타해 보세요! 말하거나 공중제비를 돌아요!"
 	_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_info_label.add_theme_font_size_override("font_size", 8)
 	vbox.add_child(_info_label)
 
 	_rebuild_grid()
+
+
+func _process(delta: float) -> void:
+	if _hero_bubble_timer > 0.0:
+		_hero_bubble_timer = maxf(0.0, _hero_bubble_timer - delta)
+		if _hero_bubble_timer == 0.0:
+			_hero_bubble.visible = false
+	if _hero_spin_timer > 0.0:
+		_hero_spin_timer = maxf(0.0, _hero_spin_timer - delta)
+		_hero_btn.rotation += TAU * 2.5 * delta
+		_hero_btn.modulate = Color.from_hsv(fmod(_hero_spin_timer * 3.0, 1.0), 0.4, 1.0)
+		if _hero_spin_timer == 0.0:
+			_hero_btn.rotation = 0.0
+			_hero_btn.modulate = Color.WHITE
+
+
+func _on_hero_tapped() -> void:
+	_hero_tap_count += 1
+	var idx := (_hero_tap_count - 1) % HERO_LINES.size()
+	_hero_bubble_lbl.text = HERO_LINES[idx]
+	_hero_bubble.visible = true
+	_hero_bubble_timer = 1.8
+
+	if idx >= 2:
+		_hero_spin_timer = 0.45
+		_hero_btn.texture_normal = load("res://assets/sprites/player/jump.png") as Texture2D
+		AudioManager.play_sfx("pickup_weapon", 0.12)
+	else:
+		_hero_btn.texture_normal = load("res://assets/sprites/player/aim_up.png" if idx == 1 else "res://assets/sprites/player/idle.png") as Texture2D
+		AudioManager.play_sfx("jump", 0.15)
 
 
 func _switch_tab(mode: int) -> void:
@@ -112,7 +177,7 @@ func _rebuild_grid() -> void:
 		_stage_grid.columns = 5
 		for sid in range(1, 11):
 			_add_stage_btn(sid)
-		_info_label.text = "Stage 3, 8, 15 높은 발판에 '비밀 열쇠'가 숨겨져 있습니다!"
+		_info_label.text = "캐릭터를 연타하면 말하고 공중제비를 돌아요! (Stage 3,8,15 비밀 열쇠)"
 	elif _tab_mode == 1:
 		_stage_grid.columns = 5
 		for sid in range(11, 21):
