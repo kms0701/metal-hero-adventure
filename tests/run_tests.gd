@@ -174,21 +174,33 @@ func _test_player_and_invincibility() -> void:
 	p.take_damage(15)
 	_assert_eq(GameState.hp, 85, "Second hit blocked during invincibility")
 
-	# Repeated-tap speech & actions (1..5 taps)
+	# Guard 1: Tapping during hurt invincibility is blocked
+	_assert_eq(p.trigger_tap_reaction(), "", "Tap reaction blocked during hurt invincibility")
+	p.invincible_timer = 0.0
+
+	# Guard 2: Anti-spam minimum interval blocks instant double-tap
 	var coins_before: int = GameState.coins
 	var line1 := p.trigger_tap_reaction()
 	_assert(line1.length() > 0, "1st tap displays speech line")
 	_assert_eq(p.tap_streak, 1, "tap_streak is 1")
-	p.trigger_tap_reaction()
+	_assert_eq(p.trigger_tap_reaction(), "", "Instant spam tap blocked by minimum interval")
+
+	# Complete 2..5 tap combo (simulating spaced taps via ignore_interval=true)
+	p.trigger_tap_reaction(true)
 	_assert_eq(p.tap_streak, 2, "tap_streak is 2")
-	p.trigger_tap_reaction()
+	p.trigger_tap_reaction(true)
 	_assert_eq(p.tap_streak, 3, "tap_streak is 3")
 	_assert(p._spin_timer > 0.0, "3rd tap triggers 360 backflip spin action")
-	p.trigger_tap_reaction()
+	p.trigger_tap_reaction(true)
 	_assert(p._rainbow_timer > 0.0, "4th tap triggers rainbow hero power pose")
-	p.trigger_tap_reaction()
+	p.trigger_tap_reaction(true)
 	_assert_eq(GameState.coins, coins_before + 1, "5th tap awards +1 bonus coin")
 	_assert_eq(p.tap_streak, 0, "5th tap resets tap_streak to 0")
+
+	# Guard 3: Post-finisher fatigue cooldown shows rest line & blocks streak
+	_assert(p._tap_cooldown_timer > 0.0, "Fatigue cooldown set after 5-tap finisher")
+	_assert_eq(p.trigger_tap_reaction(true), Player.TAP_FATIGUE_LINE, "Tap during fatigue shows rest line")
+	_assert_eq(p.tap_streak, 0, "Tap during fatigue does not increment streak")
 
 	container.free()
 

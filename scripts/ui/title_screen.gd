@@ -15,6 +15,8 @@ var _hero_btn: TextureButton
 var _hero_bubble: PanelContainer
 var _hero_bubble_lbl: Label
 var _hero_tap_count: int = 0
+var _hero_tap_interval: float = 0.0
+var _hero_rest_timer: float = 0.0
 var _hero_spin_timer: float = 0.0
 var _hero_bubble_timer: float = 0.0
 
@@ -135,6 +137,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _hero_tap_interval > 0.0:
+		_hero_tap_interval = maxf(0.0, _hero_tap_interval - delta)
+	if _hero_rest_timer > 0.0:
+		_hero_rest_timer = maxf(0.0, _hero_rest_timer - delta)
 	if _hero_bubble_timer > 0.0:
 		_hero_bubble_timer = maxf(0.0, _hero_bubble_timer - delta)
 		if _hero_bubble_timer == 0.0:
@@ -149,6 +155,15 @@ func _process(delta: float) -> void:
 
 
 func _on_hero_tapped() -> void:
+	if _hero_tap_interval > 0.0:
+		return
+	_hero_tap_interval = 0.2
+	if _hero_rest_timer > 0.0:
+		_hero_bubble_lbl.text = "어지러워요~ 잠시 휴식!"
+		_hero_bubble.visible = true
+		_hero_bubble_timer = 1.2
+		return
+
 	_hero_tap_count += 1
 	var idx := (_hero_tap_count - 1) % HERO_LINES.size()
 	_hero_bubble_lbl.text = HERO_LINES[idx]
@@ -162,6 +177,9 @@ func _on_hero_tapped() -> void:
 	else:
 		_hero_btn.texture_normal = load("res://assets/sprites/player/aim_up.png" if idx == 1 else "res://assets/sprites/player/idle.png") as Texture2D
 		AudioManager.play_sfx("jump", 0.15)
+
+	if idx == HERO_LINES.size() - 1:
+		_hero_rest_timer = 2.5
 
 
 func _switch_tab(mode: int) -> void:

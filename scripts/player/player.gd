@@ -6,6 +6,8 @@ const JUMP_VELOCITY := -265.0
 const GRAVITY := 660.0
 const INVINCIBLE_DURATION := 1.1
 const TAP_STREAK_WINDOW := 0.9
+const TAP_MIN_INTERVAL := 0.18
+const TAP_FATIGUE_COOLDOWN := 3.5
 const TAP_HIT_RADIUS := 28.0
 const MAX_TAP_BONUS_COINS := 3
 
@@ -14,6 +16,7 @@ const TAP_LINES_TIER2 := ["간지러워요! 히히", "한 번 더!", "로봇들 
 const TAP_LINES_TIER3 := ["우와~ 공중제비!", "빙글빙글~!", "멋지죠?!"]
 const TAP_LINES_TIER4 := ["슈퍼 히어로 파워!", "나한테 맡겨!", "파이팅!!"]
 const TAP_LINES_TIER5 := ["히히! 신난다!! ★", "최고의 팀장님! ★", "보너스 코인! ★"]
+const TAP_FATIGUE_LINE := "어지러워요~ 잠깐 휴식!"
 
 var facing: int = 1
 var fire_cooldown: float = 0.0
@@ -26,6 +29,8 @@ var is_aiming_up: bool = false
 var tap_streak: int = 0
 var last_speech_text: String = ""
 var _tap_reset_timer: float = 0.0
+var _tap_min_interval_timer: float = 0.0
+var _tap_cooldown_timer: float = 0.0
 var _speech_timer: float = 0.0
 var _spin_timer: float = 0.0
 var _bounce_timer: float = 0.0
@@ -124,7 +129,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			trigger_tap_reaction()
 
 
-func trigger_tap_reaction() -> String:
+func trigger_tap_reaction(ignore_interval: bool = false) -> String:
+	# Guard 1: Do not interrupt hurt invincibility or game-end states
+	if invincible_timer > 0.0 or GameState.is_game_over or GameState.is_stage_clear:
+		return ""
+	# Guard 2: Anti-spam minimum tap interval (prevents SFX/animation flooding)
+	if not ignore_interval and _tap_min_interval_timer > 0.0:
+		return ""
+	# Guard 3: Post-finisher fatigue cooldown (rest before next 5-tap combo)
+	if _tap_cooldown_timer > 0.0:
+		last_speech_text = TAP_FATIGUE_LINE
+		_speech_label.text = TAP_FATIGUE_LINE
+		_speech_panel.visible = true
+		_speech_timer = 1.0
+		_tap_min_interval_timer = TAP_MIN_INTERVAL
+		return TAP_FATIGUE_LINE
+
+	_tap_min_interval_timer = TAP_MIN_INTERVAL
 	if _tap_reset_timer > 0.0:
 		tap_streak += 1
 	else:
@@ -141,29 +162,35 @@ func trigger_tap_reaction() -> String:
 		line = TAP_LINES_TIER2[randi() % TAP_LINES_TIER2.size()]
 		AudioManager.play_sfx("jump", 0.18)
 	elif tap_streak == 3:
-		# 3-tap action: 360-degree backflip spin + mini hop!
+		# 3-tap action: 360-degree backflip spin + mini hop (grounded only)
 		line = TAP_LINES_TIER3[randi() % TAP_LINES_TIER3.size()]
 		_spin_timer = 0.42
 		if is_on_floor():
 			velocity.y = -155.0
 		AudioManager.play_sfx("pickup_item", 0.1)
 	elif tap_streak == 4:
-		# 4-tap action: Hero power pose + sparkle!
+		# 4-tap action: Hero power pose + sparkle
 		line = TAP_LINES_TIER4[randi() % TAP_LINES_TIER4.size()]
 		_rainbow_timer = 0.65
 		AudioManager.play_sfx("pickup_weapon", 0.08)
 	else:
-		# 5+ tap action: Rainbow dance spin + bonus coin (up to 3 per stage)
+		# 5-tap finisher: Rainbow spin + bonus coin (max 3/stage, disabled during boss) + fatigue cooldown
 		line = TAP_LINES_TIER5[randi() % TAP_LINES_TIER5.size()]
 		_spin_timer = 0.52
 		_rainbow_timer = 0.9
 		if is_on_floor():
 			velocity.y = -185.0
-		if _tap_bonus_count < MAX_TAP_BONUS_COINS:
+		var boss_active := false
+		for b in get_tree().get_nodes_in_group("boss"):
+			if is_instance_valid(b) and b.get("active") == true:
+				boss_active = true
+				break
+		if not boss_active and _tap_bonus_count < MAX_TAP_BONUS_COINS:
 			_tap_bonus_count += 1
 			GameState.add_coins(1)
 		AudioManager.play_sfx("pickup_weapon", 0.15)
 		tap_streak = 0
+		_tap_cooldown_timer = TAP_FATIGUE_COOLDOWN
 
 	last_speech_text = line
 	_speech_label.text = line
@@ -237,6 +264,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_tap_fx(delta: float) -> void:
+	if _tap_min_interval_timer > 0.0:
+		_tap_min_interval_timer = maxf(0.0, _tap_min_interval_timer - delta)
+	if _tap_cooldown_timer > 0.0:
+		_tap_cooldown_timer = maxf(0.0, _tap_cooldown_timer - delta)
 	if _tap_reset_timer > 0.0:
 		_tap_reset_timer = maxf(0.0, _tap_reset_timer - delta)
 		if _tap_reset_timer == 0.0:
