@@ -227,8 +227,10 @@ func _physics_process(delta: float) -> void:
 		velocity.y += GRAVITY * delta
 
 	var move_dir := Input.get_axis("move_left", "move_right")
-	is_aiming_up = Input.is_action_pressed("aim_up")
-	is_crouching = Input.is_action_pressed("crouch") and is_on_floor() and absf(move_dir) < 0.1
+	if absf(GameState.joystick_vector.x) > absf(move_dir):
+		move_dir = clampf(GameState.joystick_vector.x, -1.0, 1.0)
+	is_aiming_up = Input.is_action_pressed("aim_up") or GameState.joystick_vector.y < -0.5
+	is_crouching = (Input.is_action_pressed("crouch") or (GameState.joystick_vector.y > 0.65 and absf(GameState.joystick_vector.x) < 0.45)) and is_on_floor() and absf(move_dir) < 0.25
 
 	if move_dir > 0.1:
 		facing = 1
