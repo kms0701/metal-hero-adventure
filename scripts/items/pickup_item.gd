@@ -7,11 +7,13 @@ enum ItemType {
 	BOMB_CRATE,
 	SHIELD,
 	COIN,
+	HIDDEN_KEY,
 }
 
 var item_type: int = ItemType.COIN
 var weapon_grant: int = WeaponData.WeaponType.MACHINE_GUN
 var coin_value: int = 10
+var hidden_stage_unlock: int = 101
 
 var _sprite: Sprite2D
 var _bob_time: float = 0.0
@@ -30,6 +32,7 @@ func _ready() -> void:
 		ItemType.BOMB_CRATE: "res://assets/sprites/items/bomb_crate.png",
 		ItemType.SHIELD: "res://assets/sprites/items/shield.png",
 		ItemType.COIN: "res://assets/sprites/items/coin.png",
+		ItemType.HIDDEN_KEY: "res://assets/sprites/items/hidden_key.png",
 	}
 
 	_sprite = Sprite2D.new()
@@ -69,4 +72,8 @@ func _on_body_entered(body: Node) -> void:
 		ItemType.COIN:
 			GameState.add_coins(coin_value)
 			AudioManager.play_sfx("pickup_coin")
+		ItemType.HIDDEN_KEY:
+			GameState.unlock_hidden_stage(hidden_stage_unlock)
+			GameState.add_score(200)
+			AudioManager.play_sfx("stage_clear", 0.0)
 	queue_free()

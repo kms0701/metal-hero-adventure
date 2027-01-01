@@ -244,10 +244,21 @@ func _on_game_over() -> void:
 
 
 func _on_stage_clear() -> void:
-	var has_next := GameState.current_stage < StageData.TOTAL_STAGES
-	_overlay_title.text = "STAGE %d CLEAR!" % GameState.current_stage if has_next else "ALL %d STAGES CLEAR!" % StageData.TOTAL_STAGES
+	var is_hidden := StageData.is_hidden_stage(GameState.current_stage)
+	var has_next := (not is_hidden) and GameState.current_stage < StageData.TOTAL_STAGES
+	if is_hidden:
+		_overlay_title.text = "★ HIDDEN MISSION CLEAR! ★"
+	elif has_next:
+		_overlay_title.text = "STAGE %d CLEAR!" % GameState.current_stage
+	else:
+		_overlay_title.text = "ALL %d STAGES CLEAR!" % StageData.TOTAL_STAGES
 	_overlay_title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
-	_overlay_info.text = "보스 격파! (+500점, +100코인)\n최종 점수: %d  |  보유 코인: %d" % [GameState.score, GameState.total_coins]
+	_overlay_info.text = "보스 격파! (+%d점, +%d코인)\n최종 점수: %d  |  보유 코인: %d" % [
+		GameState.last_clear_score_reward,
+		GameState.last_clear_coin_reward,
+		GameState.score,
+		GameState.total_coins,
+	]
 	_next_btn.visible = has_next
 	_retry_btn.text = "다시 플레이"
 	_overlay_panel.visible = true

@@ -3,6 +3,7 @@ extends Node
 signal stats_changed
 signal weapon_changed(weapon_type: int, ammo: int)
 signal boss_hp_changed(current_hp: int, max_hp: int, visible: bool)
+signal hidden_unlocked_changed(stage_id: int)
 signal game_over_triggered
 signal stage_cleared
 
@@ -26,7 +27,10 @@ var is_game_over: bool = false
 var is_stage_clear: bool = false
 var current_stage: int = 1
 var unlocked_stage: int = 1
+var hidden_unlocked: Array[int] = []
 var boss_name: String = "전투 헬리콥터"
+var last_clear_score_reward: int = 500
+var last_clear_coin_reward: int = 100
 
 
 func _ready() -> void:
@@ -89,12 +93,14 @@ func add_score(points: int) -> void:
 	score += points
 	if score > high_score:
 		high_score = score
+	_check_hidden_unlock_conditions()
 	emit_signal("stats_changed")
 
 
 func add_coins(amount: int) -> void:
 	coins += amount
 	total_coins += amount
+	_check_hidden_unlock_conditions()
 	emit_signal("stats_changed")
 
 
@@ -156,20 +162,60 @@ func cycle_weapon() -> void:
 	emit_signal("stats_changed")
 
 
+func is_hidden_unlocked(stage_id: int) -> bool:
+	return stage_id in hidden_unlocked
+
+
+func unlock_hidden_stage(stage_id: int) -> void:
+	if not StageData.is_hidden_stage(stage_id):
+		return
+	if stage_id not in hidden_unlocked:
+		hidden_unlocked.append(stage_id)
+		hidden_unlocked.sort()
+		save_progress()
+		emit_signal("hidden_unlocked_changed", stage_id)
+
+
+func _check_hidden_unlock_conditions() -> void:
+	if total_coins >= 200 and not is_hidden_unlocked(101):
+		unlock_hidden_stage(101)
+	if unlocked_stage >= 11 and not is_hidden_unlocked(102):
+		unlock_hidden_stage(102)
+	if high_score >= 5000 and not is_hidden_unlocked(103):
+		unlock_hidden_stage(103)
+
+
 func trigger_stage_clear() -> void:
 	if is_stage_clear:
 		return
 	is_stage_clear = true
-	if current_stage >= unlocked_stage and unlocked_stage < StageData.TOTAL_STAGES:
-		unlocked_stage = current_stage + 1
-	add_score(500)
-	add_coins(100)
+	var cfg := StageData.get_stage(current_stage)
+	last_clear_score_reward = int(cfg["reward_score"])
+	last_clear_coin_reward = int(cfg["reward_coins"])
+
+	if not StageData.is_hidden_stage(current_stage):
+		if current_stage >= unlocked_stage and unlocked_stage < StageData.TOTAL_STAGES:
+			unlocked_stage = current_stage + 1
+		if current_stage == 5:
+			unlock_hidden_stage(101)
+		elif current_stage == 10:
+			unlock_hidden_stage(102)
+		elif current_stage == 20:
+			unlock_hidden_stage(103)
+
+	add_score(last_clear_score_reward)
+	add_coins(last_clear_coin_reward)
 	save_progress()
 	emit_signal("stage_cleared")
 
 
 func advance_stage() -> void:
-	current_stage = mini(StageData.TOTAL_STAGES, current_stage + 1)
+	if StageData.is_hidden_stage(current_stage):
+		var idx := StageData.HIDDEN_STAGE_IDS.find(current_stage)
+		if idx >= 0 and idx + 1 < StageData.HIDDEN_STAGE_IDS.size():
+			current_stage = StageData.HIDDEN_STAGE_IDS[idx + 1]
+	else:
+		current_stage = mini(StageData.TOTAL_STAGES, current_stage + 1)
 	reset_run()
 
 
@@ -178,6 +224,7 @@ func save_progress() -> void:
 		"high_score": high_score,
 		"total_coins": total_coins,
 		"unlocked_stage": unlocked_stage,
+		"hidden_unlocked": hidden_unlocked,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -197,3 +244,11 @@ func load_save_data() -> void:
 		high_score = int(parsed.get("high_score", 0))
 		total_coins = int(parsed.get("total_coins", 0))
 		unlocked_stage = clampi(int(parsed.get("unlocked_stage", 1)), 1, StageData.TOTAL_STAGES)
+		hidden_unlocked.clear()
+		var saved_hidden = parsed.get("hidden_unlocked", [])
+		if typeof(saved_hidden) == TYPE_ARRAY:
+			for sid in saved_hidden:
+				var id_int := int(sid)
+				if StageData.is_hidden_stage(id_int) and id_int not in hidden_unlocked:
+					hidden_unlocked.append(id_int)
+		hidden_unlocked.sort()

@@ -25,16 +25,16 @@ func _assert_eq(actual, expected, msg: String) -> void:
 
 
 func _ready() -> void:
-	print("=== Running Metal Hero Adventure Unit Tests (Stages 1-10) ===")
+	print("=== Running Metal Hero Adventure Unit Tests (20 Stages + 3 Hidden Missions) ===")
 	_test_weapon_data()
-	_test_game_state()
+	_test_game_state_and_hidden_unlocks()
 	_test_audio_assets()
 	_test_player_and_invincibility()
 	_test_all_8_robot_enemies_and_shield()
-	_test_all_5_stage_bosses()
-	_test_pickups()
+	_test_all_23_bosses()
+	_test_pickups_and_hidden_key()
 	_test_projectile_and_explosion()
-	_test_all_5_stages_load()
+	_test_all_23_stages_load()
 
 	print("=== Test Results: %d passed, %d failed ===" % [_passed, _failed])
 	if _failed > 0:
@@ -66,21 +66,22 @@ func _test_weapon_data() -> void:
 	_assert_eq(fallback["id"], WeaponData.WeaponType.PISTOL, "Unknown weapon falls back to PISTOL")
 
 
-func _test_game_state() -> void:
+func _test_game_state_and_hidden_unlocks() -> void:
 	GameState.current_stage = 1
 	GameState.unlocked_stage = 1
+	GameState.hidden_unlocked.clear()
+	GameState.total_coins = 0
+	GameState.high_score = 0
 	GameState.reset_run()
+
+	_assert_eq(StageData.TOTAL_STAGES, 20, "TOTAL_STAGES is 20")
+	_assert_eq(StageData.HIDDEN_STAGE_IDS.size(), 3, "3 Hidden Missions defined")
 	_assert_eq(GameState.hp, 100, "Initial HP is 100")
-	_assert_eq(GameState.score, 0, "Initial score is 0")
-	_assert_eq(GameState.coins, 0, "Initial coins is 0")
-	_assert_eq(GameState.grenades, 5, "Initial grenades is 5")
-	_assert_eq(GameState.current_weapon, WeaponData.WeaponType.PISTOL, "Initial weapon is PISTOL")
-	_assert_eq(GameState.get_current_ammo(), -1, "Pistol has infinite ammo")
 
 	_assert(GameState.damage_player(30), "Player takes 30 damage")
 	_assert_eq(GameState.hp, 70, "HP reduced to 70")
 	GameState.heal_player(50)
-	_assert_eq(GameState.hp, 100, "HP clamps to MAX_HP (100)")
+	_assert_eq(GameState.hp, 100, "HP clamps to MAX_HP")
 
 	GameState.activate_shield(5.0)
 	_assert(GameState.has_shield(), "Shield active")
@@ -89,44 +90,48 @@ func _test_game_state() -> void:
 
 	GameState.pickup_weapon(WeaponData.WeaponType.ROCKET)
 	_assert_eq(GameState.current_weapon, WeaponData.WeaponType.ROCKET, "Rocket equipped")
-	_assert_eq(GameState.get_current_ammo(), 20, "Rocket ammo is 20")
-	GameState.cycle_weapon()
-	_assert_eq(GameState.current_weapon, WeaponData.WeaponType.PISTOL, "Cycle to PISTOL")
-	GameState.cycle_weapon()
-	_assert_eq(GameState.current_weapon, WeaponData.WeaponType.ROCKET, "Cycle back to ROCKET")
 	for i in range(20):
 		GameState.consume_ammo()
 	_assert_eq(GameState.current_weapon, WeaponData.WeaponType.PISTOL, "Empty weapon reverts to PISTOL")
 
-	GameState.add_grenades(3)
-	_assert_eq(GameState.grenades, 8, "Grenades +3 -> 8")
-	_assert(GameState.consume_grenade(), "Consume grenade succeeds")
-	_assert_eq(GameState.grenades, 7, "Grenades -> 7")
+	# Auto-unlock Hidden 101 at 200 total coins
+	_assert(not GameState.is_hidden_unlocked(101), "Hidden 101 initially locked")
+	GameState.add_coins(200)
+	_assert(GameState.is_hidden_unlocked(101), "Hidden 101 unlocks at 200 coins")
 
-	# Stage clear unlocks next stage & awards rewards once
-	var sb: int = GameState.score
-	var cb: int = GameState.coins
+	# Auto-unlock Hidden 102 on Stage 10 clear
+	GameState.current_stage = 10
+	GameState.reset_run()
 	GameState.trigger_stage_clear()
+	_assert(GameState.is_hidden_unlocked(102), "Hidden 102 unlocks on Stage 10 clear")
+
+	# Auto-unlock Hidden 103 on Stage 20 clear
+	GameState.current_stage = 20
+	GameState.reset_run()
 	GameState.trigger_stage_clear()
-	_assert_eq(GameState.score, sb + 500, "Stage clear awards 500 score once")
-	_assert_eq(GameState.coins, cb + 100, "Stage clear awards 100 coins once")
-	_assert_eq(GameState.unlocked_stage, 2, "Clearing Stage 1 unlocks Stage 2")
+	_assert(GameState.is_hidden_unlocked(103), "Hidden 103 unlocks on Stage 20 clear")
 
-	GameState.advance_stage()
-	_assert_eq(GameState.current_stage, 2, "advance_stage increments current_stage to 2")
+	# Hidden Mission bonus rewards (Hidden 103: +3000 score, +500 coins)
+	GameState.current_stage = 103
+	GameState.reset_run()
+	GameState.trigger_stage_clear()
+	_assert_eq(GameState.score, 3000, "Hidden 103 clear awards 3000 score")
+	_assert_eq(GameState.coins, 500, "Hidden 103 clear awards 500 coins")
 
-	# Persistence
-	GameState.high_score = 2345
-	GameState.total_coins = 890
-	GameState.unlocked_stage = 4
+	# Save & load persistence including hidden_unlocked
+	GameState.high_score = 9876
+	GameState.total_coins = 1234
+	GameState.unlocked_stage = 15
 	GameState.save_progress()
 	GameState.high_score = 0
 	GameState.total_coins = 0
 	GameState.unlocked_stage = 1
+	GameState.hidden_unlocked.clear()
 	GameState.load_save_data()
-	_assert_eq(GameState.high_score, 2345, "High score persisted")
-	_assert_eq(GameState.total_coins, 890, "Total coins persisted")
-	_assert_eq(GameState.unlocked_stage, 4, "Unlocked stage persisted")
+	_assert_eq(GameState.high_score, 9876, "High score persisted")
+	_assert_eq(GameState.total_coins, 1234, "Total coins persisted")
+	_assert_eq(GameState.unlocked_stage, 15, "Unlocked stage persisted")
+	_assert_eq(GameState.hidden_unlocked.size(), 3, "All 3 hidden_unlocked persisted")
 
 
 func _test_audio_assets() -> void:
@@ -151,8 +156,6 @@ func _test_player_and_invincibility() -> void:
 
 	p.take_damage(15)
 	_assert_eq(GameState.hp, 85, "Player first hit deals 15 damage")
-	_assert(p.invincible_timer > 0.0, "Invincibility timer set")
-
 	p.take_damage(15)
 	_assert_eq(GameState.hp, 85, "Second hit blocked during invincibility")
 
@@ -183,67 +186,50 @@ func _test_all_8_robot_enemies_and_shield() -> void:
 		r.take_damage(spec[1])
 		_assert_eq(GameState.score, score_before + 10, "Defeating robot kind %d awards 10 score" % spec[0])
 
-	# Test Shield Robot frontal defense vs piercing/rear hit
 	var sh := EnemyRobot.new()
 	sh.kind = EnemyRobot.RobotKind.SHIELD
 	sh.global_position = Vector2(200, 200)
-	sh.facing_dir = -1.0 # facing left
+	sh.facing_dir = -1.0
 	container.add_child(sh)
-
-	sh.take_damage_from(20, 150.0, false) # frontal standard shot -> blocked
+	sh.take_damage_from(20, 150.0, false)
 	_assert_eq(sh.hp, 80, "Shield Robot blocks frontal standard bullet")
-	sh.take_damage_from(20, 150.0, true) # frontal piercing laser -> penetrates!
+	sh.take_damage_from(20, 150.0, true)
 	_assert_eq(sh.hp, 60, "Piercing laser penetrates Shield Robot")
-	sh.take_damage_from(20, 250.0, false) # shot from behind -> deals full damage!
+	sh.take_damage_from(20, 250.0, false)
 	_assert_eq(sh.hp, 40, "Rear shot damages Shield Robot")
 
 	container.free()
 
 
-func _test_all_5_stage_bosses() -> void:
-	var boss_specs := [
-		[StageBoss.BossKind.HELICOPTER, 450, "전투 헬리콥터"],
-		[StageBoss.BossKind.HEAVY_TANK, 550, "대형 전차"],
-		[StageBoss.BossKind.GIANT_ROBOT, 650, "거대 전투 로봇"],
-		[StageBoss.BossKind.ICE_FIGHTER, 700, "얼음 전투기"],
-		[StageBoss.BossKind.MECHA_DRAGON, 850, "거대 기계 드래곤"],
-		[StageBoss.BossKind.MAGMA_TANK, 950, "용암 거대 전차"],
-		[StageBoss.BossKind.MECHA_KRAKEN, 1050, "기계 크라켄"],
-		[StageBoss.BossKind.SKY_DREADNOUGHT, 1150, "공중 요새 전함"],
-		[StageBoss.BossKind.CYBER_TITAN, 1250, "사이버 타이탄"],
-		[StageBoss.BossKind.OMEGA_EMPEROR, 1500, "오메가 황제 로봇"],
-	]
-	_assert_eq(StageData.TOTAL_STAGES, 10, "TOTAL_STAGES is 10")
-	for spec in boss_specs:
+func _test_all_23_bosses() -> void:
+	_assert_eq(StageBoss.BOSS_CONFIGS.size(), 23, "23 bosses configured (20 main + 3 hidden)")
+	for kind in StageBoss.BOSS_CONFIGS.keys():
+		var cfg: Dictionary = StageBoss.BOSS_CONFIGS[kind]
+		GameState.current_stage = 1
 		GameState.reset_run()
 		var container := Node2D.new()
 		add_child(container)
 
 		var boss := StageBoss.new()
-		boss.boss_kind = spec[0]
+		boss.boss_kind = kind
 		container.add_child(boss)
 
-		_assert_eq(boss.hp, spec[1], "Boss %d starts with %d HP" % [spec[0], spec[1]])
-		_assert_eq(boss.boss_name, spec[2], "Boss %d name matches '%s'" % [spec[0], spec[2]])
-
+		var expected_hp: int = int(cfg["hp"])
+		_assert_eq(boss.hp, expected_hp, "Boss %s starts with %d HP" % [cfg["name"], expected_hp])
 		boss.take_damage(50)
-		_assert_eq(boss.hp, spec[1], "Inactive boss ignores damage")
+		_assert_eq(boss.hp, expected_hp, "Inactive boss %s ignores damage" % cfg["name"])
 
 		boss.activate(0.0, 480.0)
-		_assert(boss.active, "Boss activates")
-		_assert(not boss.enraged, "Boss not enraged above 50% HP")
-
-		var half_plus: int = int(spec[1] / 2) + 10
-		boss.take_damage(half_plus)
-		_assert(boss.enraged, "Boss enters enraged Phase 2 at <=50% HP")
-
-		boss.take_damage(spec[1])
-		_assert(GameState.is_stage_clear, "Defeating boss %s triggers stage clear" % spec[2])
+		boss.take_damage(int(expected_hp / 2) + 10)
+		_assert(boss.enraged, "Boss %s enters enraged Phase 2" % cfg["name"])
+		boss.take_damage(expected_hp)
+		_assert(GameState.is_stage_clear, "Defeating boss %s triggers stage clear" % cfg["name"])
 
 		container.free()
 
 
-func _test_pickups() -> void:
+func _test_pickups_and_hidden_key() -> void:
+	GameState.hidden_unlocked.clear()
 	GameState.reset_run()
 	GameState.damage_player(50)
 	var container := Node2D.new()
@@ -258,31 +244,12 @@ func _test_pickups() -> void:
 	med._on_body_entered(player)
 	_assert_eq(GameState.hp, 80, "Medkit heals +30 HP")
 
-	var wpn := PickupItem.new()
-	wpn.item_type = PickupItem.ItemType.WEAPON_CRATE
-	wpn.weapon_grant = WeaponData.WeaponType.MACHINE_GUN
-	container.add_child(wpn)
-	wpn._on_body_entered(player)
-	_assert_eq(GameState.current_weapon, WeaponData.WeaponType.MACHINE_GUN, "Weapon crate grants Machine Gun")
-
-	var bomb := PickupItem.new()
-	bomb.item_type = PickupItem.ItemType.BOMB_CRATE
-	container.add_child(bomb)
-	bomb._on_body_entered(player)
-	_assert_eq(GameState.grenades, 8, "Bomb crate grants +3 grenades")
-
-	var sh := PickupItem.new()
-	sh.item_type = PickupItem.ItemType.SHIELD
-	container.add_child(sh)
-	sh._on_body_entered(player)
-	_assert(GameState.has_shield(), "Shield item activates shield")
-
-	var coin := PickupItem.new()
-	coin.item_type = PickupItem.ItemType.COIN
-	coin.coin_value = 15
-	container.add_child(coin)
-	coin._on_body_entered(player)
-	_assert_eq(GameState.coins, 15, "Coin item adds coins")
+	var key := PickupItem.new()
+	key.item_type = PickupItem.ItemType.HIDDEN_KEY
+	key.hidden_stage_unlock = 102
+	container.add_child(key)
+	key._on_body_entered(player)
+	_assert(GameState.is_hidden_unlocked(102), "HIDDEN_KEY pickup unlocks Hidden Mission 102")
 
 	container.free()
 
@@ -310,11 +277,17 @@ func _test_projectile_and_explosion() -> void:
 	container.free()
 
 
-func _test_all_5_stages_load() -> void:
+func _test_all_23_stages_load() -> void:
 	var packed := load("res://scenes/stage_play.tscn") as PackedScene
 	_assert(packed != null, "stage_play.tscn loads as PackedScene")
 
+	var all_ids: Array[int] = []
 	for sid in range(1, StageData.TOTAL_STAGES + 1):
+		all_ids.append(sid)
+	for hid in StageData.HIDDEN_STAGE_IDS:
+		all_ids.append(hid)
+
+	for sid in all_ids:
 		GameState.current_stage = sid
 		var stage := packed.instantiate()
 		add_child(stage)

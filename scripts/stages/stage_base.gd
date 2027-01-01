@@ -16,7 +16,7 @@ var _left_wall: StaticBody2D
 
 func _ready() -> void:
 	var sid := stage_id if stage_id > 0 else GameState.current_stage
-	GameState.current_stage = clampi(sid, 1, StageData.TOTAL_STAGES)
+	GameState.current_stage = sid if StageData.is_valid_stage(sid) else 1
 	GameState.reset_run()
 	_stage_cfg = StageData.get_stage(GameState.current_stage)
 
@@ -166,6 +166,10 @@ func _spawn_enemies_and_items() -> void:
 		item.global_position = it[1]
 		if it[0] == PickupItem.ItemType.WEAPON_CRATE:
 			item.weapon_grant = it[2]
+		elif it[0] == PickupItem.ItemType.HIDDEN_KEY:
+			item.hidden_stage_unlock = it[2]
+		elif it[0] == PickupItem.ItemType.COIN and int(it[2]) > 0:
+			item.coin_value = int(it[2])
 		add_child(item)
 
 

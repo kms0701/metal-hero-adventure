@@ -2,16 +2,57 @@ class_name StageBoss
 extends CharacterBody2D
 
 enum BossKind {
-	HELICOPTER,      # Stage 1: 전투 헬리콥터 (450 HP)
-	HEAVY_TANK,      # Stage 2: 대형 전차 (550 HP)
-	GIANT_ROBOT,     # Stage 3: 거대 전투 로봇 (650 HP)
-	ICE_FIGHTER,     # Stage 4: 얼음 전투기 (700 HP)
-	MECHA_DRAGON,    # Stage 5: 거대 기계 드래곤 (850 HP)
-	MAGMA_TANK,      # Stage 6: 용암 거대 전차 (950 HP)
-	MECHA_KRAKEN,    # Stage 7: 기계 크라켄 (1050 HP)
-	SKY_DREADNOUGHT, # Stage 8: 공중 요새 전함 (1150 HP)
-	CYBER_TITAN,     # Stage 9: 사이버 타이탄 (1250 HP)
-	OMEGA_EMPEROR,   # Stage 10: 오메가 황제 로봇 (1500 HP)
+	HELICOPTER,      # Stage 1
+	HEAVY_TANK,      # Stage 2
+	GIANT_ROBOT,     # Stage 3
+	ICE_FIGHTER,     # Stage 4
+	MECHA_DRAGON,    # Stage 5
+	MAGMA_TANK,      # Stage 6
+	MECHA_KRAKEN,    # Stage 7
+	SKY_DREADNOUGHT, # Stage 8
+	CYBER_TITAN,     # Stage 9
+	OMEGA_EMPEROR,   # Stage 10
+	ANCIENT_GOLEM,   # Stage 11
+	VENOM_SPIDER,    # Stage 12
+	MAGMA_DRILLER,   # Stage 13
+	THUNDER_PHOENIX, # Stage 14
+	STORM_BATTLESHIP,# Stage 15
+	TURBO_TRAIN,     # Stage 16
+	CRYSTAL_QUEEN,   # Stage 17
+	LUNAR_WALKER,    # Stage 18
+	VOID_REAPER,     # Stage 19
+	GALAXY_LORD,     # Stage 20
+	GOLDEN_KING,     # Hidden 1 (101)
+	SHADOW_MECHA,    # Hidden 2 (102)
+	ZERO_INFINITY,   # Hidden 3 (103)
+}
+
+# move: "hover", "ground", "hop", "swoop"
+# shot: "bullet_enemy", "rocket", "laser", "flame"
+const BOSS_CONFIGS := {
+	BossKind.HELICOPTER:       {"name": "전투 헬리콥터", "hp": 450,  "prefix": "boss_heli",       "col": Vector2(76, 38), "move": "hover",  "speed": 52.0, "shot": "bullet_enemy", "dmg": 13, "explosive": false, "elite": false},
+	BossKind.HEAVY_TANK:       {"name": "대형 전차",     "hp": 550,  "prefix": "boss_tank",       "col": Vector2(88, 48), "move": "ground", "speed": 42.0, "shot": "rocket",       "dmg": 18, "explosive": true,  "elite": false},
+	BossKind.GIANT_ROBOT:      {"name": "거대 전투 로봇", "hp": 650,  "prefix": "boss_giant",      "col": Vector2(64, 76), "move": "hop",    "speed": 38.0, "shot": "laser",        "dmg": 15, "explosive": false, "elite": false},
+	BossKind.ICE_FIGHTER:      {"name": "얼음 전투기",   "hp": 700,  "prefix": "boss_jet",        "col": Vector2(84, 36), "move": "swoop",  "speed": 96.0, "shot": "bullet_enemy", "dmg": 14, "explosive": false, "elite": false},
+	BossKind.MECHA_DRAGON:     {"name": "거대 기계 드래곤","hp": 850, "prefix": "boss_dragon",     "col": Vector2(92, 54), "move": "swoop",  "speed": 72.0, "shot": "flame",        "dmg": 15, "explosive": false, "elite": false},
+	BossKind.MAGMA_TANK:       {"name": "용암 거대 전차", "hp": 950,  "prefix": "boss_magma_tank", "col": Vector2(92, 50), "move": "ground", "speed": 48.0, "shot": "flame",        "dmg": 18, "explosive": true,  "elite": false},
+	BossKind.MECHA_KRAKEN:     {"name": "기계 크라켄",   "hp": 1050, "prefix": "boss_kraken",     "col": Vector2(82, 62), "move": "hover",  "speed": 62.0, "shot": "laser",        "dmg": 15, "explosive": false, "elite": false},
+	BossKind.SKY_DREADNOUGHT:  {"name": "공중 요새 전함", "hp": 1150, "prefix": "boss_dreadnought","col": Vector2(98, 46), "move": "hover",  "speed": 58.0, "shot": "bullet_enemy", "dmg": 15, "explosive": false, "elite": false},
+	BossKind.CYBER_TITAN:      {"name": "사이버 타이탄", "hp": 1250, "prefix": "boss_cyber_titan","col": Vector2(70, 78), "move": "hop",    "speed": 54.0, "shot": "laser",        "dmg": 16, "explosive": false, "elite": false},
+	BossKind.OMEGA_EMPEROR:    {"name": "오메가 황제 로봇","hp": 1500,"prefix": "boss_omega",      "col": Vector2(88, 76), "move": "swoop",  "speed": 78.0, "shot": "laser",        "dmg": 18, "explosive": false, "elite": true},
+	BossKind.ANCIENT_GOLEM:    {"name": "고대 골렘 로봇", "hp": 1600, "prefix": "boss_golem",      "col": Vector2(78, 72), "move": "hop",    "speed": 44.0, "shot": "rocket",       "dmg": 18, "explosive": true,  "elite": false},
+	BossKind.VENOM_SPIDER:     {"name": "독액 스파이더", "hp": 1700, "prefix": "boss_spider",     "col": Vector2(84, 62), "move": "hop",    "speed": 64.0, "shot": "bullet_enemy", "dmg": 16, "explosive": false, "elite": false},
+	BossKind.MAGMA_DRILLER:    {"name": "마그마 드릴러", "hp": 1800, "prefix": "boss_driller",    "col": Vector2(90, 56), "move": "ground", "speed": 68.0, "shot": "flame",        "dmg": 18, "explosive": true,  "elite": false},
+	BossKind.THUNDER_PHOENIX:  {"name": "천둥 피닉스",   "hp": 1900, "prefix": "boss_phoenix",    "col": Vector2(88, 52), "move": "swoop",  "speed": 98.0, "shot": "laser",        "dmg": 17, "explosive": false, "elite": false},
+	BossKind.STORM_BATTLESHIP: {"name": "폭풍 전함",     "hp": 2000, "prefix": "boss_battleship", "col": Vector2(96, 56), "move": "hover",  "speed": 56.0, "shot": "rocket",       "dmg": 18, "explosive": true,  "elite": false},
+	BossKind.TURBO_TRAIN:      {"name": "터보 트레인",   "hp": 2100, "prefix": "boss_train",      "col": Vector2(94, 54), "move": "ground", "speed": 88.0, "shot": "laser",        "dmg": 17, "explosive": false, "elite": false},
+	BossKind.CRYSTAL_QUEEN:    {"name": "크리스탈 퀸",   "hp": 2200, "prefix": "boss_crystal",    "col": Vector2(84, 58), "move": "swoop",  "speed": 82.0, "shot": "laser",        "dmg": 18, "explosive": false, "elite": true},
+	BossKind.LUNAR_WALKER:     {"name": "루나 워커",     "hp": 2350, "prefix": "boss_lunar",      "col": Vector2(86, 68), "move": "hop",    "speed": 62.0, "shot": "rocket",       "dmg": 19, "explosive": true,  "elite": true},
+	BossKind.VOID_REAPER:      {"name": "보이드 리퍼",   "hp": 2500, "prefix": "boss_void",       "col": Vector2(88, 58), "move": "swoop",  "speed": 92.0, "shot": "laser",        "dmg": 19, "explosive": false, "elite": true},
+	BossKind.GALAXY_LORD:      {"name": "갤럭시 로드",   "hp": 2800, "prefix": "boss_galaxy",     "col": Vector2(92, 76), "move": "swoop",  "speed": 84.0, "shot": "laser",        "dmg": 20, "explosive": false, "elite": true},
+	BossKind.GOLDEN_KING:      {"name": "골든 슬러그 킹", "hp": 1200, "prefix": "boss_golden",     "col": Vector2(92, 56), "move": "ground", "speed": 60.0, "shot": "rocket",       "dmg": 16, "explosive": true,  "elite": false},
+	BossKind.SHADOW_MECHA:     {"name": "하이퍼 쉐도우 메카","hp": 2400,"prefix": "boss_shadow",  "col": Vector2(84, 74), "move": "hop",    "speed": 76.0, "shot": "laser",        "dmg": 18, "explosive": false, "elite": true},
+	BossKind.ZERO_INFINITY:    {"name": "제로 인피니티", "hp": 3500, "prefix": "boss_zero",       "col": Vector2(94, 78), "move": "swoop",  "speed": 96.0, "shot": "laser",        "dmg": 20, "explosive": false, "elite": true},
 }
 
 var boss_kind: int = BossKind.HELICOPTER
@@ -24,6 +65,7 @@ var arena_left: float = 0.0
 var arena_right: float = 400.0
 var ground_y: float = 238.0
 
+var _cfg: Dictionary = {}
 var _sprite: Sprite2D
 var _frames_normal: Array[Texture2D] = []
 var _frames_enraged: Array[Texture2D] = []
@@ -44,60 +86,11 @@ func _ready() -> void:
 	collision_layer = 1 << 2
 	collision_mask = 0
 
-	var prefix := "boss_heli"
-	var col_size := Vector2(76, 38)
-	match boss_kind:
-		BossKind.HELICOPTER:
-			boss_name = "전투 헬리콥터"
-			max_hp = 450
-			prefix = "boss_heli"
-			col_size = Vector2(76, 38)
-		BossKind.HEAVY_TANK:
-			boss_name = "대형 전차"
-			max_hp = 550
-			prefix = "boss_tank"
-			col_size = Vector2(88, 48)
-		BossKind.GIANT_ROBOT:
-			boss_name = "거대 전투 로봇"
-			max_hp = 650
-			prefix = "boss_giant"
-			col_size = Vector2(64, 76)
-		BossKind.ICE_FIGHTER:
-			boss_name = "얼음 전투기"
-			max_hp = 700
-			prefix = "boss_jet"
-			col_size = Vector2(84, 36)
-		BossKind.MECHA_DRAGON:
-			boss_name = "거대 기계 드래곤"
-			max_hp = 850
-			prefix = "boss_dragon"
-			col_size = Vector2(92, 54)
-		BossKind.MAGMA_TANK:
-			boss_name = "용암 거대 전차"
-			max_hp = 950
-			prefix = "boss_magma_tank"
-			col_size = Vector2(92, 50)
-		BossKind.MECHA_KRAKEN:
-			boss_name = "기계 크라켄"
-			max_hp = 1050
-			prefix = "boss_kraken"
-			col_size = Vector2(82, 62)
-		BossKind.SKY_DREADNOUGHT:
-			boss_name = "공중 요새 전함"
-			max_hp = 1150
-			prefix = "boss_dreadnought"
-			col_size = Vector2(98, 46)
-		BossKind.CYBER_TITAN:
-			boss_name = "사이버 타이탄"
-			max_hp = 1250
-			prefix = "boss_cyber_titan"
-			col_size = Vector2(70, 78)
-		BossKind.OMEGA_EMPEROR:
-			boss_name = "오메가 황제 로봇"
-			max_hp = 1500
-			prefix = "boss_omega"
-			col_size = Vector2(88, 76)
+	_cfg = BOSS_CONFIGS.get(boss_kind, BOSS_CONFIGS[BossKind.HELICOPTER])
+	boss_name = String(_cfg["name"])
+	max_hp = int(_cfg["hp"])
 	hp = max_hp
+	var prefix := String(_cfg["prefix"])
 
 	_frames_normal = [
 		load("res://assets/sprites/enemies/%s_0.png" % prefix),
@@ -114,7 +107,7 @@ func _ready() -> void:
 
 	var col := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
-	rect.size = col_size
+	rect.size = _cfg["col"]
 	col.shape = rect
 	add_child(col)
 
@@ -157,39 +150,19 @@ func _physics_process(delta: float) -> void:
 
 func _move_boss(delta: float) -> void:
 	var speed_mult := 1.55 if enraged else 1.0
-	match boss_kind:
-		BossKind.HELICOPTER:
-			global_position.x += _patrol_dir * 52.0 * speed_mult * delta
-			global_position.y = 78.0 + sin(_hover_time) * 18.0
-		BossKind.HEAVY_TANK:
-			global_position.x += _patrol_dir * 42.0 * speed_mult * delta
-			global_position.y = ground_y - 28.0
-		BossKind.GIANT_ROBOT:
-			global_position.x += _patrol_dir * 38.0 * speed_mult * delta
-			var hop := absf(sin(_hover_time * 1.1)) * (26.0 if enraged else 12.0)
-			global_position.y = ground_y - 42.0 - hop
-		BossKind.ICE_FIGHTER:
-			global_position.x += _patrol_dir * 96.0 * speed_mult * delta
-			global_position.y = 84.0 + sin(_hover_time * 1.6) * 28.0
-		BossKind.MECHA_DRAGON:
-			global_position.x += _patrol_dir * 72.0 * speed_mult * delta
-			global_position.y = 98.0 + sin(_hover_time * 1.4) * 34.0
-		BossKind.MAGMA_TANK:
-			global_position.x += _patrol_dir * 48.0 * speed_mult * delta
+	var spd := float(_cfg["speed"]) * speed_mult
+	global_position.x += _patrol_dir * spd * delta
+
+	match String(_cfg["move"]):
+		"hover":
+			global_position.y = 84.0 + sin(_hover_time) * 20.0
+		"ground":
 			global_position.y = ground_y - 30.0
-		BossKind.MECHA_KRAKEN:
-			global_position.x += _patrol_dir * 62.0 * speed_mult * delta
-			global_position.y = 108.0 + sin(_hover_time * 1.5) * 32.0
-		BossKind.SKY_DREADNOUGHT:
-			global_position.x += _patrol_dir * 58.0 * speed_mult * delta
-			global_position.y = 72.0 + sin(_hover_time) * 16.0
-		BossKind.CYBER_TITAN:
-			global_position.x += _patrol_dir * 54.0 * speed_mult * delta
-			var dash_hop := absf(sin(_hover_time * 1.5)) * (32.0 if enraged else 16.0)
-			global_position.y = ground_y - 44.0 - dash_hop
-		BossKind.OMEGA_EMPEROR:
-			global_position.x += _patrol_dir * 78.0 * speed_mult * delta
-			global_position.y = 96.0 + sin(_hover_time * 1.7) * 36.0
+		"hop":
+			var hop := absf(sin(_hover_time * 1.25)) * (30.0 if enraged else 14.0)
+			global_position.y = ground_y - 42.0 - hop
+		"swoop":
+			global_position.y = 94.0 + sin(_hover_time * 1.55) * 34.0
 
 	if global_position.x <= arena_left:
 		_patrol_dir = 1.0
@@ -200,67 +173,35 @@ func _move_boss(delta: float) -> void:
 func _attack_boss(delta: float, player: Node2D) -> void:
 	_primary_timer -= delta
 	if _primary_timer <= 0.0:
-		_primary_timer = 1.1 if enraged else 1.7
+		_primary_timer = 1.05 if enraged else 1.65
 		var muzzle := global_position + Vector2(-28, 12)
 		var base_dir := (player.global_position + Vector2(0, -14) - muzzle).normalized()
-		match boss_kind:
-			BossKind.HELICOPTER:
-				var angles := [-16.0, 0.0, 16.0] if enraged else [-8.0, 8.0]
-				for deg in angles:
-					_spawn_shot(muzzle, base_dir.rotated(deg_to_rad(deg)), 175.0, 13, false, "bullet_enemy")
-			BossKind.HEAVY_TANK:
-				_spawn_shot(muzzle, Vector2(-1, -0.05).normalized(), 195.0, 18, true, "rocket")
-				if enraged:
-					_spawn_shot(muzzle, Vector2(-1, -0.22).normalized(), 175.0, 16, true, "rocket")
-			BossKind.GIANT_ROBOT:
-				var angles := [-12.0, 0.0, 12.0] if enraged else [0.0]
-				for deg in angles:
-					_spawn_shot(muzzle, base_dir.rotated(deg_to_rad(deg)), 290.0, 15, false, "laser")
-			BossKind.ICE_FIGHTER:
-				var angles := [-24.0, -8.0, 8.0, 24.0] if enraged else [-14.0, 0.0, 14.0]
-				for deg in angles:
-					_spawn_shot(muzzle, base_dir.rotated(deg_to_rad(deg)), 200.0, 14, false, "bullet_enemy")
-			BossKind.MECHA_DRAGON:
-				var angles := [-22.0, -11.0, 0.0, 11.0, 22.0] if enraged else [-12.0, 0.0, 12.0]
-				for deg in angles:
-					_spawn_shot(muzzle, base_dir.rotated(deg_to_rad(deg)), 195.0, 15, false, "flame")
-			BossKind.MAGMA_TANK:
-				var angles := [-18.0, -6.0, 6.0] if enraged else [-10.0, 0.0]
-				for deg in angles:
-					_spawn_shot(muzzle, Vector2(-1, -0.08).rotated(deg_to_rad(deg)).normalized(), 190.0, 18, true, "flame")
-			BossKind.MECHA_KRAKEN:
-				var angles := [-28.0, -14.0, 0.0, 14.0, 28.0] if enraged else [-16.0, 0.0, 16.0]
-				for deg in angles:
-					_spawn_shot(muzzle, base_dir.rotated(deg_to_rad(deg)), 220.0, 15, false, "laser")
-			BossKind.SKY_DREADNOUGHT:
-				var angles := [-20.0, -10.0, 0.0, 10.0, 20.0] if enraged else [-12.0, 0.0, 12.0]
-				for deg in angles:
-					_spawn_shot(muzzle, base_dir.rotated(deg_to_rad(deg)), 205.0, 15, false, "bullet_enemy")
-			BossKind.CYBER_TITAN:
-				var angles := [-18.0, -6.0, 6.0, 18.0] if enraged else [-10.0, 10.0]
-				for deg in angles:
-					_spawn_shot(muzzle, base_dir.rotated(deg_to_rad(deg)), 310.0, 16, false, "laser")
-			BossKind.OMEGA_EMPEROR:
-				var angles := [-30.0, -15.0, 0.0, 15.0, 30.0] if enraged else [-18.0, 0.0, 18.0]
-				for deg in angles:
-					_spawn_shot(muzzle, base_dir.rotated(deg_to_rad(deg)), 255.0, 18, false, "laser" if enraged else "flame")
+		var shot_spr := String(_cfg["shot"])
+		var dmg := int(_cfg["dmg"])
+		var is_exp := bool(_cfg["explosive"])
+		var spd := 270.0 if shot_spr == "laser" else 195.0
+		var angles := [-24.0, -12.0, 0.0, 12.0, 24.0] if enraged else [-12.0, 0.0, 12.0]
+		if is_exp:
+			angles = [-14.0, 0.0, 14.0] if enraged else [0.0]
+		for deg in angles:
+			_spawn_shot(muzzle, base_dir.rotated(deg_to_rad(deg)), spd, dmg, is_exp, shot_spr)
 
 	_secondary_timer -= delta
 	if _secondary_timer <= 0.0:
-		_secondary_timer = 2.3 if enraged else 3.5
-		var count := 4 if (enraged and boss_kind >= BossKind.SKY_DREADNOUGHT) else (3 if enraged else 2)
+		_secondary_timer = 2.2 if enraged else 3.4
+		var count := 4 if enraged else 2
 		for i in range(count):
-			var target_x := player.global_position.x + float(i - 1) * 40.0
+			var target_x := player.global_position.x + float(i - 1) * 38.0
 			var dir := (Vector2(target_x, ground_y - 12.0) - (global_position + Vector2(0, 16))).normalized()
 			_spawn_shot(global_position + Vector2(-12, 16), dir, 160.0, 18, true, "rocket")
 
 	if enraged:
 		_summon_timer -= delta
 		if _summon_timer <= 0.0:
-			_summon_timer = 7.0
+			_summon_timer = 6.8
 			if get_tree().get_nodes_in_group("enemies").size() < 4:
 				var minion := EnemyRobot.new()
-				minion.kind = EnemyRobot.RobotKind.ELITE if boss_kind == BossKind.OMEGA_EMPEROR else EnemyRobot.RobotKind.DRONE
+				minion.kind = EnemyRobot.RobotKind.ELITE if bool(_cfg["elite"]) else EnemyRobot.RobotKind.DRONE
 				minion.global_position = global_position + Vector2(-10, 24)
 				if get_parent():
 					get_parent().add_child(minion)
