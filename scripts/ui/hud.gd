@@ -1,6 +1,17 @@
 class_name GameHUD
 extends CanvasLayer
 
+# Touch control tuning constants (adjust here after real-device playtest)
+const TOUCH_SAFE_MARGIN := 14.0
+const TOUCH_BOTTOM_MARGIN := 14.0
+const TOUCH_BTN_SPACING := 12.0
+const TOUCH_MOVE_BTN_SIZE := Vector2(46.0, 44.0)
+const TOUCH_UP_BTN_SIZE := Vector2(46.0, 36.0)
+const TOUCH_JUMP_BTN_SIZE := Vector2(56.0, 52.0)
+const TOUCH_BOMB_BTN_SIZE := Vector2(52.0, 44.0)
+const TOUCH_FIRE_BTN_SIZE := Vector2(52.0, 44.0)
+const VIEWPORT_SIZE := Vector2(480.0, 270.0)
+
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _score_label: Label
@@ -162,23 +173,41 @@ func _build_touch_controls() -> void:
 	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_touch_root)
 
-	# Kid-friendly simplified 2-thumb layout (5 big buttons with Auto-Fire ON):
-	# Left thumb: Big Left, Right, and optional Aim-Up
+	# Kid-friendly simplified 2-thumb layout (5 big buttons with Auto-Fire ON)
+	# All positions derived from TOUCH_* constants for easy device-size tuning.
 	var pad_col := Color(0.12, 0.16, 0.22, 0.62)
-	_add_touch_btn(_touch_root, Vector2(14, 210), Vector2(46, 44), "◀", "move_left", pad_col)
-	_add_touch_btn(_touch_root, Vector2(72, 210), Vector2(46, 44), "▶", "move_right", pad_col)
-	_add_touch_btn(_touch_root, Vector2(43, 168), Vector2(46, 36), "▲ UP", "aim_up", pad_col)
+	var left_y := VIEWPORT_SIZE.y - TOUCH_BOTTOM_MARGIN - TOUCH_MOVE_BTN_SIZE.y
+	var left_x := TOUCH_SAFE_MARGIN
+	var right_x := left_x + TOUCH_MOVE_BTN_SIZE.x + TOUCH_BTN_SPACING
+	var up_x := left_x + (TOUCH_MOVE_BTN_SIZE.x + TOUCH_BTN_SPACING) * 0.5
+	var up_y := left_y - TOUCH_UP_BTN_SIZE.y - (TOUCH_BTN_SPACING * 0.5)
 
-	# Right thumb: Big JUMP + BOMB (Weapons auto-switch & Auto-Fire handles shooting!)
-	_add_touch_btn(_touch_root, Vector2(410, 204), Vector2(56, 52), "JUMP", "jump", Color(0.2, 0.58, 0.34, 0.7))
-	_add_touch_btn(_touch_root, Vector2(348, 212), Vector2(52, 44), "BOMB", "grenade", Color(0.78, 0.52, 0.14, 0.7))
+	_add_touch_btn(_touch_root, Vector2(left_x, left_y), TOUCH_MOVE_BTN_SIZE, "◀", "move_left", pad_col)
+	_add_touch_btn(_touch_root, Vector2(right_x, left_y), TOUCH_MOVE_BTN_SIZE, "▶", "move_right", pad_col)
+	_add_touch_btn(_touch_root, Vector2(up_x, up_y), TOUCH_UP_BTN_SIZE, "▲ UP", "aim_up", pad_col)
+
+	# Right thumb: Big JUMP + BOMB
+	var jump_pos := Vector2(
+		VIEWPORT_SIZE.x - TOUCH_SAFE_MARGIN - TOUCH_JUMP_BTN_SIZE.x,
+		VIEWPORT_SIZE.y - TOUCH_BOTTOM_MARGIN - TOUCH_JUMP_BTN_SIZE.y
+	)
+	var bomb_pos := Vector2(
+		jump_pos.x - TOUCH_BTN_SPACING - TOUCH_BOMB_BTN_SIZE.x,
+		VIEWPORT_SIZE.y - TOUCH_BOTTOM_MARGIN - TOUCH_BOMB_BTN_SIZE.y
+	)
+	_add_touch_btn(_touch_root, jump_pos, TOUCH_JUMP_BTN_SIZE, "JUMP", "jump", Color(0.2, 0.58, 0.34, 0.7))
+	_add_touch_btn(_touch_root, bomb_pos, TOUCH_BOMB_BTN_SIZE, "BOMB", "grenade", Color(0.78, 0.52, 0.14, 0.7))
 
 	# Optional manual FIRE button (shown only if user toggles AUTO-FIRE OFF)
 	_manual_fire_group = Control.new()
 	_manual_fire_group.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_manual_fire_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_touch_root.add_child(_manual_fire_group)
-	_add_touch_btn(_manual_fire_group, Vector2(412, 152), Vector2(52, 44), "FIRE", "fire", Color(0.82, 0.22, 0.24, 0.7))
+	var fire_pos := Vector2(
+		VIEWPORT_SIZE.x - TOUCH_SAFE_MARGIN - TOUCH_FIRE_BTN_SIZE.x,
+		jump_pos.y - TOUCH_BTN_SPACING - TOUCH_FIRE_BTN_SIZE.y
+	)
+	_add_touch_btn(_manual_fire_group, fire_pos, TOUCH_FIRE_BTN_SIZE, "FIRE", "fire", Color(0.82, 0.22, 0.24, 0.7))
 
 
 func _build_overlay() -> void:
