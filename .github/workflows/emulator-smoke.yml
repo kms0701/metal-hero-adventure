@@ -1,0 +1,78 @@
+name: Android Emulator Smoke Test
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Build Android APK"]
+    types: [completed]
+
+jobs:
+  emulator-smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Enable KVM for hardware-accelerated emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Setup Java 17 & Build Debug APK (if manual dispatch)
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Download APK Artifact from Build Android APK
+        if: ${{ github.event_name == 'workflow_run' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: metal-hero-adventure-apk
+          path: build
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Build Debug APK on manual dispatch
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          GODOT_VER="4.3-stable"
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}/Godot_v${GODOT_VER}_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VER}_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VER}_linux.x86_64" /usr/local/bin/godot
+          chmod +x /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}/Godot_v${GODOT_VER}_export_templates.tpz"
+          unzip -q "Godot_v${GODOT_VER}_export_templates.tpz" -d /tmp/templates
+          mv /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey \
+            -keypass android -keystore "${{ github.workspace }}/debug.keystore" -storepass android \
+            -dname "CN=Android Debug,O=Android,C=KR" -validity 9999 -deststoretype pkcs12
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p ~/.config/godot build
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' \
+            "${JAVA_HOME}" "${SDK_DIR}" "${{ github.workspace }}" > ~/.config/godot/editor_settings-4.3.tres
+          godot --headless --import
+          godot --headless --export-debug "Android" build/metal-hero-adventure.apk
+
+      - name: Run ADB Touch Smoke Test & FPS Check on Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            chmod +x tools/adb_smoke_test.sh
+            ./tools/adb_smoke_test.sh build/metal-hero-adventure.apk
+
+      - name: Upload Smoke Test Screenshots & Frame Stats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-smoke-results
+          path: build/smoke-results
