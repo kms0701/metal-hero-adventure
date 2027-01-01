@@ -97,13 +97,28 @@ func _ready() -> void:
 	record.add_theme_color_override("font_color", Color(0.75, 0.95, 1.0))
 	vbox.add_child(record)
 
+	var action_row := HBoxContainer.new()
+	action_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_child(action_row)
+
 	var start_btn := Button.new()
 	var start_cfg := StageData.get_stage(GameState.current_stage)
-	start_btn.text = "▶  출격하기 (%s)" % String(start_cfg["short"])
-	start_btn.custom_minimum_size = Vector2(210, 24)
+	start_btn.text = "▶ 출격 (%s)" % String(start_cfg["short"])
+	start_btn.custom_minimum_size = Vector2(170, 24)
 	start_btn.add_theme_font_size_override("font_size", 10)
 	start_btn.pressed.connect(func(): _launch_stage(GameState.current_stage))
-	vbox.add_child(start_btn)
+	action_row.add_child(start_btn)
+
+	var diff_btn := Button.new()
+	diff_btn.text = "난이도: %s (LV.%d)" % [GameState.get_difficulty_label(), GameState.get_difficulty_level()]
+	diff_btn.custom_minimum_size = Vector2(138, 24)
+	diff_btn.add_theme_font_size_override("font_size", 9)
+	diff_btn.pressed.connect(func():
+		GameState.cycle_difficulty_tier()
+		diff_btn.text = "난이도: %s (LV.%d)" % [GameState.get_difficulty_label(), GameState.get_difficulty_level()]
+		AudioManager.play_sfx("pickup_coin", 0.08)
+	)
+	action_row.add_child(diff_btn)
 
 	var tab_row := HBoxContainer.new()
 	tab_row.alignment = BoxContainer.ALIGNMENT_CENTER

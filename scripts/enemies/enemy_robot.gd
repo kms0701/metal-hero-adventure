@@ -92,6 +92,12 @@ func _ready() -> void:
 			contact_damage = 16
 			shoot_timer = 1.2
 			_frames = [load("res://assets/sprites/enemies/elite_0.png"), load("res://assets/sprites/enemies/elite_1.png")]
+	# Apply progressive difficulty level scaling (Stage 1..20 + Easy/Normal/Hard)
+	var mult := GameState.get_difficulty_multipliers()
+	max_hp = maxi(10, int(round(float(max_hp) * float(mult["enemy_hp"]))))
+	move_speed *= float(mult["enemy_speed"])
+	contact_damage = maxi(5, int(round(float(contact_damage) * float(mult["enemy_dmg"]))))
+	shoot_timer *= float(mult["fire_rate"])
 	hp = max_hp
 
 	_sprite = Sprite2D.new()
@@ -218,9 +224,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _fire_at(dir: Vector2, speed: float, dmg: int, explosive: bool, sprite_name: String) -> void:
+	var mult := GameState.get_difficulty_multipliers()
 	var p := Projectile.new()
 	p.is_player_bullet = false
-	p.damage = dmg
+	p.damage = maxi(5, int(round(float(dmg) * float(mult["enemy_dmg"]))))
 	p.velocity = dir * speed
 	p.explosive = explosive
 	p.lifetime = 2.4

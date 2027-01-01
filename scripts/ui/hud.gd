@@ -82,7 +82,7 @@ func _build_top_hud() -> void:
 
 	_stage_label = Label.new()
 	var scfg := StageData.get_stage(GameState.current_stage)
-	_stage_label.text = String(scfg["name"])
+	_stage_label.text = "%s [LV.%d·%s]" % [String(scfg["name"]), GameState.get_difficulty_level(), GameState.get_difficulty_label()]
 	_stage_label.add_theme_font_size_override("font_size", 8)
 	_stage_label.add_theme_color_override("font_color", Color(0.78, 0.95, 1.0))
 	tl.add_child(_stage_label)

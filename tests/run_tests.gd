@@ -121,32 +121,55 @@ func _test_game_state_and_hidden_unlocks() -> void:
 	GameState.trigger_stage_clear()
 	_assert(GameState.is_hidden_unlocked(103), "Hidden 103 unlocks on Stage 20 clear")
 
-	# Hidden Mission bonus rewards + Score-to-Coin conversion (3000 / 10 = +300 bonus coins -> 800 total)
+	# Hidden Mission bonus rewards + Score-to-Coin conversion (scales with difficulty reward multiplier)
+	GameState.difficulty_tier = GameState.DifficultyTier.NORMAL
 	GameState.current_stage = 103
 	GameState.reset_run()
 	GameState.trigger_stage_clear()
-	_assert_eq(GameState.score, 3000, "Hidden 103 clear awards 3000 score")
-	_assert_eq(GameState.last_clear_score_bonus_coins, 300, "Score converts to 300 bonus coins")
-	_assert_eq(GameState.coins, 800, "Hidden 103 clear awards 500 base + 300 score bonus coins")
-	_assert_eq(GameState.last_clear_stars, 3, "3000 score earns 3 stars")
+	_assert(GameState.score >= 3000, "Hidden 103 clear awards >= 3000 scaled score")
+	_assert_eq(GameState.last_clear_score_bonus_coins, int(GameState.score / 10), "Score converts to score/10 bonus coins")
+	_assert_eq(GameState.coins, GameState.last_clear_coin_reward + GameState.last_clear_score_bonus_coins, "Coins = base clear + score bonus")
+	_assert_eq(GameState.last_clear_stars, 3, "High score earns 3 stars")
 	_assert_eq(GameState.get_stage_stars(500), 1, "500 score earns 1 star")
 	_assert_eq(GameState.get_stage_stars(700), 2, "700 score earns 2 stars")
-	_assert_eq(GameState.get_hero_rank(), "에이스 히어로", "3000 high score earns 에이스 히어로 rank")
+	_assert(GameState.get_hero_rank() in ["에이스 히어로", "전설의 메탈 히어로"], "High score earns top hero rank")
 
-	# Save & load persistence including hidden_unlocked
+	# Progressive Difficulty Level Scaling tests (Stage 1 -> 10 -> 20 & EASY < NORMAL < HARD)
+	GameState.difficulty_tier = GameState.DifficultyTier.EASY
+	var m_easy := GameState.get_difficulty_multipliers(1)
+	GameState.difficulty_tier = GameState.DifficultyTier.NORMAL
+	var m_s1 := GameState.get_difficulty_multipliers(1)
+	var m_s10 := GameState.get_difficulty_multipliers(10)
+	var m_s20 := GameState.get_difficulty_multipliers(20)
+	GameState.difficulty_tier = GameState.DifficultyTier.HARD
+	var m_hard := GameState.get_difficulty_multipliers(10)
+	_assert(m_s1["level"] < m_s10["level"] and m_s10["level"] < m_s20["level"], "Difficulty level rises with stage (1 < 10 < 20)")
+	_assert(m_s1["enemy_hp"] < m_s10["enemy_hp"] and m_s10["enemy_hp"] < m_s20["enemy_hp"], "Enemy HP multiplier scales up with stage")
+	_assert(m_s1["boss_hp"] < m_s20["boss_hp"], "Boss HP multiplier scales up with stage")
+	_assert(m_s1["fire_rate"] > m_s20["fire_rate"], "Enemy fire interval shortens at higher stages")
+	_assert(m_easy["enemy_hp"] < m_s1["enemy_hp"], "EASY has lower enemy HP than NORMAL")
+	_assert(m_s10["enemy_hp"] < m_hard["enemy_hp"], "HARD has higher enemy HP than NORMAL")
+	_assert(m_easy["reward"] < m_s1["reward"] and m_s10["reward"] < m_hard["reward"], "Higher difficulty yields higher reward multiplier")
+
+	# Save & load persistence including hidden_unlocked & difficulty_tier
 	GameState.high_score = 9876
 	GameState.total_coins = 1234
 	GameState.unlocked_stage = 15
+	GameState.difficulty_tier = GameState.DifficultyTier.HARD
 	GameState.save_progress()
 	GameState.high_score = 0
 	GameState.total_coins = 0
 	GameState.unlocked_stage = 1
+	GameState.difficulty_tier = GameState.DifficultyTier.EASY
 	GameState.hidden_unlocked.clear()
 	GameState.load_save_data()
 	_assert_eq(GameState.high_score, 9876, "High score persisted")
 	_assert_eq(GameState.total_coins, 1234, "Total coins persisted")
 	_assert_eq(GameState.unlocked_stage, 15, "Unlocked stage persisted")
+	_assert_eq(GameState.difficulty_tier, GameState.DifficultyTier.HARD, "Difficulty tier persisted")
 	_assert_eq(GameState.hidden_unlocked.size(), 3, "All 3 hidden_unlocked persisted")
+	GameState.difficulty_tier = GameState.DifficultyTier.NORMAL
+	GameState.current_stage = 1
 
 
 func _test_audio_assets() -> void:

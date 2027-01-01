@@ -88,8 +88,9 @@ func _ready() -> void:
 	collision_mask = 0
 
 	_cfg = BOSS_CONFIGS.get(boss_kind, BOSS_CONFIGS[BossKind.HELICOPTER])
+	var mult := GameState.get_difficulty_multipliers()
 	boss_name = String(_cfg["name"])
-	max_hp = int(_cfg["hp"])
+	max_hp = maxi(100, int(round(float(int(_cfg["hp"])) * float(mult["boss_hp"]))))
 	hp = max_hp
 	var prefix := String(_cfg["prefix"])
 

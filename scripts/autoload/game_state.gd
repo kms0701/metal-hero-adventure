@@ -10,6 +10,12 @@ signal stage_cleared
 const SAVE_PATH := "user://save_data.json"
 const MAX_HP := 100
 
+enum DifficultyTier {
+	EASY = 0,
+	NORMAL = 1,
+	HARD = 2,
+}
+
 var hp: int = MAX_HP
 var score: int = 0
 var coins: int = 0
@@ -18,6 +24,7 @@ var high_score: int = 0
 var grenades: int = 5
 var shield_time: float = 0.0
 var auto_fire: bool = true
+var difficulty_tier: int = DifficultyTier.NORMAL
 
 var current_weapon: int = WeaponData.WeaponType.PISTOL
 var ammo_map: Dictionary = {
@@ -208,13 +215,64 @@ func _check_hidden_unlock_conditions() -> void:
 		unlock_hidden_stage(103)
 
 
+func get_difficulty_level(stage_id: int = -1) -> int:
+	var sid := stage_id if stage_id > 0 else current_stage
+	var base_lv := sid
+	if sid == 101:
+		base_lv = 8
+	elif sid == 102:
+		base_lv = 15
+	elif sid == 103:
+		base_lv = 22
+	var tier_offset := 0
+	if difficulty_tier == DifficultyTier.HARD:
+		tier_offset = 3
+	elif difficulty_tier == DifficultyTier.EASY:
+		tier_offset = -1
+	return maxi(1, base_lv + tier_offset)
+
+
+func get_difficulty_label() -> String:
+	match difficulty_tier:
+		DifficultyTier.EASY:
+			return "쉬움"
+		DifficultyTier.HARD:
+			return "어려움"
+		_:
+			return "보통"
+
+
+func cycle_difficulty_tier() -> void:
+	difficulty_tier = (difficulty_tier + 1) % 3
+	save_progress()
+	emit_signal("stats_changed")
+
+
+func get_difficulty_multipliers(stage_id: int = -1) -> Dictionary:
+	var lv := get_difficulty_level(stage_id)
+	var step := float(lv - 1)
+	var tier_hp := 0.85 if difficulty_tier == DifficultyTier.EASY else (1.25 if difficulty_tier == DifficultyTier.HARD else 1.0)
+	var tier_dmg := 0.8 if difficulty_tier == DifficultyTier.EASY else (1.25 if difficulty_tier == DifficultyTier.HARD else 1.0)
+	var tier_reward := 1.0 if difficulty_tier == DifficultyTier.EASY else (1.5 if difficulty_tier == DifficultyTier.HARD else 1.2)
+	return {
+		"level": lv,
+		"enemy_hp": clampf((1.0 + step * 0.065) * tier_hp, 0.8, 2.6),
+		"enemy_dmg": clampf((1.0 + step * 0.025) * tier_dmg, 0.75, 1.75),
+		"enemy_speed": clampf(1.0 + step * 0.022, 1.0, 1.5),
+		"fire_rate": clampf(1.0 - step * 0.018, 0.62, 1.0),
+		"boss_hp": clampf((1.0 + step * 0.04) * tier_hp, 0.85, 2.2),
+		"reward": tier_reward + step * 0.03,
+	}
+
+
 func trigger_stage_clear() -> void:
 	if is_stage_clear:
 		return
 	is_stage_clear = true
 	var cfg := StageData.get_stage(current_stage)
-	last_clear_score_reward = int(cfg["reward_score"])
-	last_clear_coin_reward = int(cfg["reward_coins"])
+	var mult := get_difficulty_multipliers(current_stage)
+	last_clear_score_reward = int(round(float(cfg["reward_score"]) * float(mult["reward"])))
+	last_clear_coin_reward = int(round(float(cfg["reward_coins"]) * float(mult["reward"])))
 
 	if not StageData.is_hidden_stage(current_stage):
 		if current_stage >= unlocked_stage and unlocked_stage < StageData.TOTAL_STAGES:
@@ -256,6 +314,7 @@ func save_progress() -> void:
 		"hidden_unlocked": hidden_unlocked,
 		"stage_stars": stage_stars,
 		"auto_fire": auto_fire,
+		"difficulty_tier": difficulty_tier,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -276,6 +335,7 @@ func load_save_data() -> void:
 		total_coins = int(parsed.get("total_coins", 0))
 		unlocked_stage = clampi(int(parsed.get("unlocked_stage", 1)), 1, StageData.TOTAL_STAGES)
 		auto_fire = bool(parsed.get("auto_fire", true))
+		difficulty_tier = clampi(int(parsed.get("difficulty_tier", DifficultyTier.NORMAL)), 0, 2)
 		var saved_stars = parsed.get("stage_stars", {})
 		if typeof(saved_stars) == TYPE_DICTIONARY:
 			stage_stars = saved_stars.duplicate()
