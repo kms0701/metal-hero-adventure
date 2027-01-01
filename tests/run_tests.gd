@@ -364,8 +364,24 @@ func _test_all_23_stages_load() -> void:
 		var pickups := get_tree().get_nodes_in_group("pickups")
 
 		_assert_eq(players.size(), 1, "Stage %d spawns 1 player" % sid)
+		_assert_eq(players[0].global_position, Vector2(StageBase.PLAYER_START_X, StageBase.GROUND_Y), "Stage %d spawns player centered at (240, 196)" % sid)
 		_assert(enemies.size() >= 10, "Stage %d spawns >= 10 enemies + boss" % sid)
 		_assert_eq(bosses.size(), 1, "Stage %d spawns 1 boss" % sid)
 		_assert(pickups.size() >= 8, "Stage %d spawns >= 8 item pickups" % sid)
 
 		stage.free()
+
+	# VirtualJoystick directional test
+	var joy := VirtualJoystick.new()
+	add_child(joy)
+	joy.set_stick_vector(Vector2(0.1, 0.0))
+	_assert_eq(joy.output, Vector2.ZERO, "Joystick deadzone ignores small drift")
+	joy.set_stick_vector(Vector2(0.8, 0.0))
+	_assert(Input.is_action_pressed("move_right"), "Joystick right presses move_right")
+	joy.set_stick_vector(Vector2(-0.8, -0.7))
+	_assert(Input.is_action_pressed("move_left"), "Joystick left presses move_left")
+	_assert(Input.is_action_pressed("aim_up"), "Joystick up presses aim_up")
+	joy.set_stick_vector(Vector2.ZERO)
+	_assert(not Input.is_action_pressed("move_left"), "Joystick release clears move_left")
+	_assert(not Input.is_action_pressed("aim_up"), "Joystick release clears aim_up")
+	joy.free()

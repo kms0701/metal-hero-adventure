@@ -2,7 +2,8 @@ class_name StageBase
 extends Node2D
 
 const STAGE_WIDTH := 2400.0
-const GROUND_Y := 238.0
+const GROUND_Y := 196.0
+const PLAYER_START_X := 240.0
 const BOSS_TRIGGER_X := 1960.0
 
 var stage_id: int = 0 # 0 = use GameState.current_stage
@@ -65,11 +66,14 @@ func _build_world_geometry(theme: String) -> void:
 
 	var ground_tex := load("res://assets/sprites/tiles/ground_%s.png" % theme) as Texture2D
 	for i in range(int(STAGE_WIDTH / 32.0) + 2):
-		var sp := Sprite2D.new()
-		sp.texture = ground_tex
-		sp.centered = false
-		sp.position = Vector2(i * 32.0, GROUND_Y)
-		add_child(sp)
+		for row in range(3):
+			var sp := Sprite2D.new()
+			sp.texture = ground_tex
+			sp.centered = false
+			sp.position = Vector2(i * 32.0, GROUND_Y + row * 32.0)
+			if row > 0:
+				sp.modulate = Color(0.72, 0.72, 0.75)
+			add_child(sp)
 
 	_left_wall = _create_wall(-16.0)
 	_create_wall(STAGE_WIDTH + 16.0)
@@ -139,7 +143,7 @@ func _create_crate(x: float, y: float) -> void:
 
 func _spawn_player() -> void:
 	_player = Player.new()
-	_player.global_position = Vector2(64.0, GROUND_Y)
+	_player.global_position = Vector2(PLAYER_START_X, GROUND_Y)
 	add_child(_player)
 
 	_camera = Camera2D.new()
@@ -148,7 +152,7 @@ func _spawn_player() -> void:
 	_camera.limit_top = 0
 	_camera.limit_bottom = 270
 	_camera.position_smoothing_enabled = true
-	_camera.position_smoothing_speed = 7.0
+	_camera.position_smoothing_speed = 8.0
 	_player.add_child(_camera)
 	_camera.make_current()
 

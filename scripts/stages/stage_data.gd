@@ -3,7 +3,7 @@ extends RefCounted
 
 const TOTAL_STAGES := 20
 const HIDDEN_STAGE_IDS := [101, 102, 103]
-const GROUND_Y := 238.0
+const GROUND_Y := 196.0
 
 const STAGE_DEFS := {
 	1:   {"name": "STAGE 1: 정글 기지",        "short": "1. 정글",     "theme": "jungle",   "boss": StageBoss.BossKind.HELICOPTER,       "boss_y": 82.0,  "roster": [EnemyRobot.RobotKind.NORMAL, EnemyRobot.RobotKind.SHOOTER, EnemyRobot.RobotKind.DRONE], "weapons": [WeaponData.WeaponType.MACHINE_GUN, WeaponData.WeaponType.SHOTGUN, WeaponData.WeaponType.ROCKET]},
@@ -48,52 +48,52 @@ static func get_stage(stage_id: int) -> Dictionary:
 	var weapons: Array = def["weapons"]
 	var is_hidden: bool = bool(def.get("hidden", false))
 
-	# Deterministic varied platforms per stage
-	var y_shift := float((sid % 3) * 6 - 6)
+	# Deterministic varied platforms per stage (positioned relative to GROUND_Y = 196)
+	var y_shift := float((sid % 3) * 5 - 5)
 	var platforms: Array = [
-		Vector3(270, 178 + y_shift, 128),
-		Vector3(580, 158 - y_shift, 128),
-		Vector3(900, 176 + y_shift, 128),
-		Vector3(1220, 156 - y_shift, 128),
-		Vector3(1540, 174 + y_shift, 128),
-		Vector3(1830, 160, 96),
-		Vector3(2040, 174, 96),
-		Vector3(2220, 174, 96),
+		Vector3(380, 144 + y_shift, 128),
+		Vector3(660, 126 - y_shift, 128),
+		Vector3(960, 142 + y_shift, 128),
+		Vector3(1260, 124 - y_shift, 128),
+		Vector3(1560, 140 + y_shift, 128),
+		Vector3(1840, 130, 96),
+		Vector3(2050, 142, 96),
+		Vector3(2220, 142, 96),
 	]
-	var crates: Array = [400.0, 740.0, 1080.0, 1400.0, 1700.0]
+	var crates: Array = [460.0, 780.0, 1100.0, 1420.0, 1720.0]
 
-	# Enemy waves (12~15 enemies scaling slightly with stage)
+	# Enemy waves start ahead of centered player (x=240 -> enemies from x=420)
 	var enemy_count := 12 + mini(4, int(sid % 5))
 	var enemies: Array = []
 	for i in range(enemy_count):
 		var kind: int = roster[(i + sid) % roster.size()]
-		var ex := 260.0 + float(i) * (1640.0 / float(enemy_count))
-		var ey := 110.0 + float((i % 3) * 10) if kind == EnemyRobot.RobotKind.DRONE else GROUND_Y
+		var ex := 420.0 + float(i) * (1480.0 / float(enemy_count))
+		var ey := 90.0 + float((i % 3) * 10) if kind == EnemyRobot.RobotKind.DRONE else GROUND_Y
 		enemies.append([kind, Vector2(ex, ey)])
 
 	# Items & Weapons
 	var items: Array = [
-		[PickupItem.ItemType.WEAPON_CRATE, Vector2(270, 160 + y_shift), weapons[0]],
-		[PickupItem.ItemType.MEDKIT, Vector2(580, 140 - y_shift), 0],
-		[PickupItem.ItemType.WEAPON_CRATE, Vector2(900, 158 + y_shift), weapons[1 % weapons.size()]],
-		[PickupItem.ItemType.SHIELD, Vector2(1220, 138 - y_shift), 0],
-		[PickupItem.ItemType.WEAPON_CRATE, Vector2(1540, 156 + y_shift), weapons[2 % weapons.size()]],
-		[PickupItem.ItemType.BOMB_CRATE, Vector2(1830, 142), 0],
+		[PickupItem.ItemType.WEAPON_CRATE, Vector2(380, 126 + y_shift), weapons[0]],
+		[PickupItem.ItemType.MEDKIT, Vector2(660, 108 - y_shift), 0],
+		[PickupItem.ItemType.WEAPON_CRATE, Vector2(960, 124 + y_shift), weapons[1 % weapons.size()]],
+		[PickupItem.ItemType.SHIELD, Vector2(1260, 106 - y_shift), 0],
+		[PickupItem.ItemType.WEAPON_CRATE, Vector2(1560, 122 + y_shift), weapons[2 % weapons.size()]],
+		[PickupItem.ItemType.BOMB_CRATE, Vector2(1840, 112), 0],
 		[PickupItem.ItemType.MEDKIT, Vector2(1900, GROUND_Y - 14), 0],
 		[PickupItem.ItemType.SHIELD, Vector2(1940, GROUND_Y - 14), 0],
 	]
 
 	# Secret Hidden Key placed on elevated platform in Stages 3, 8, and 15
 	if def.has("hidden_key"):
-		items.append([PickupItem.ItemType.HIDDEN_KEY, Vector2(1220, 118 - y_shift), int(def["hidden_key"])])
+		items.append([PickupItem.ItemType.HIDDEN_KEY, Vector2(1260, 88 - y_shift), int(def["hidden_key"])])
 
 	# Special bonus items for Hidden Missions
 	if sid == 101:
-		for cx in [340.0, 440.0, 680.0, 820.0, 1020.0, 1340.0, 1640.0, 1760.0]:
+		for cx in [360.0, 480.0, 680.0, 820.0, 1020.0, 1340.0, 1640.0, 1760.0]:
 			items.append([PickupItem.ItemType.COIN, Vector2(cx, GROUND_Y - 16), 25])
 	elif sid == 103:
-		items.append([PickupItem.ItemType.WEAPON_CRATE, Vector2(580, 120 - y_shift), WeaponData.WeaponType.SHOTGUN])
-		items.append([PickupItem.ItemType.WEAPON_CRATE, Vector2(1220, 118 - y_shift), WeaponData.WeaponType.FLAMETHROWER])
+		items.append([PickupItem.ItemType.WEAPON_CRATE, Vector2(660, 90 - y_shift), WeaponData.WeaponType.SHOTGUN])
+		items.append([PickupItem.ItemType.WEAPON_CRATE, Vector2(1260, 88 - y_shift), WeaponData.WeaponType.FLAMETHROWER])
 
 	return {
 		"id": sid,

@@ -128,11 +128,22 @@ func _build_top_hud() -> void:
 	_ammo_label.add_theme_font_size_override("font_size", 9)
 	tr.add_child(_ammo_label)
 
+	var top_btn_row := HBoxContainer.new()
+	top_btn_row.alignment = BoxContainer.ALIGNMENT_END
+	tr.add_child(top_btn_row)
+
 	_auto_btn = Button.new()
 	_auto_btn.add_theme_font_size_override("font_size", 8)
-	_auto_btn.custom_minimum_size = Vector2(84, 18)
+	_auto_btn.custom_minimum_size = Vector2(72, 18)
 	_auto_btn.pressed.connect(_on_toggle_auto_fire)
-	tr.add_child(_auto_btn)
+	top_btn_row.add_child(_auto_btn)
+
+	var exit_btn := Button.new()
+	exit_btn.text = "나가기"
+	exit_btn.add_theme_font_size_override("font_size", 8)
+	exit_btn.custom_minimum_size = Vector2(46, 18)
+	exit_btn.pressed.connect(_on_title_pressed)
+	top_btn_row.add_child(exit_btn)
 
 
 func _make_btn_tex(w: int, h: int, fill: Color, border: Color) -> ImageTexture:
@@ -173,18 +184,13 @@ func _build_touch_controls() -> void:
 	_touch_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_touch_root)
 
-	# Kid-friendly simplified 2-thumb layout (5 big buttons with Auto-Fire ON)
-	# All positions derived from TOUCH_* constants for easy device-size tuning.
-	var pad_col := Color(0.12, 0.16, 0.22, 0.62)
-	var left_y := VIEWPORT_SIZE.y - TOUCH_BOTTOM_MARGIN - TOUCH_MOVE_BTN_SIZE.y
-	var left_x := TOUCH_SAFE_MARGIN
-	var right_x := left_x + TOUCH_MOVE_BTN_SIZE.x + TOUCH_BTN_SPACING
-	var up_x := left_x + (TOUCH_MOVE_BTN_SIZE.x + TOUCH_BTN_SPACING) * 0.5
-	var up_y := left_y - TOUCH_UP_BTN_SIZE.y - (TOUCH_BTN_SPACING * 0.5)
-
-	_add_touch_btn(_touch_root, Vector2(left_x, left_y), TOUCH_MOVE_BTN_SIZE, "◀", "move_left", pad_col)
-	_add_touch_btn(_touch_root, Vector2(right_x, left_y), TOUCH_MOVE_BTN_SIZE, "▶", "move_right", pad_col)
-	_add_touch_btn(_touch_root, Vector2(up_x, up_y), TOUCH_UP_BTN_SIZE, "▲ UP", "aim_up", pad_col)
+	# Left thumb: Smooth multi-touch Virtual Joystick (move left/right, aim up, crouch)
+	var joystick := VirtualJoystick.new()
+	joystick.position = Vector2(
+		TOUCH_SAFE_MARGIN,
+		VIEWPORT_SIZE.y - TOUCH_BOTTOM_MARGIN - (VirtualJoystick.BASE_RADIUS * 2.0 + 16.0)
+	)
+	_touch_root.add_child(joystick)
 
 	# Right thumb: Big JUMP + BOMB
 	var jump_pos := Vector2(
