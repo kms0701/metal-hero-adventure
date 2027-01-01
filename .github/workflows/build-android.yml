@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -59,3 +62,15 @@ jobs:
         with:
           name: metal-hero-adventure-apk
           path: build/metal-hero-adventure.apk
+
+      - name: Publish Direct Download APK to GitHub Release (latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest build/metal-hero-adventure.apk --clobber
+          else
+            gh release create latest build/metal-hero-adventure.apk \
+              --title "메탈 히어로 어드벤처 최신 Android APK" \
+              --notes "안드로이드에서 바로 다운로드하여 설치할 수 있는 최신 디버그 APK입니다."
+          fi
