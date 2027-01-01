@@ -25,7 +25,7 @@ func _assert_eq(actual, expected, msg: String) -> void:
 
 
 func _ready() -> void:
-	print("=== Running Metal Hero Adventure Unit Tests (Stages 1-5) ===")
+	print("=== Running Metal Hero Adventure Unit Tests (Stages 1-10) ===")
 	_test_weapon_data()
 	_test_game_state()
 	_test_audio_assets()
@@ -207,7 +207,13 @@ func _test_all_5_stage_bosses() -> void:
 		[StageBoss.BossKind.GIANT_ROBOT, 650, "거대 전투 로봇"],
 		[StageBoss.BossKind.ICE_FIGHTER, 700, "얼음 전투기"],
 		[StageBoss.BossKind.MECHA_DRAGON, 850, "거대 기계 드래곤"],
+		[StageBoss.BossKind.MAGMA_TANK, 950, "용암 거대 전차"],
+		[StageBoss.BossKind.MECHA_KRAKEN, 1050, "기계 크라켄"],
+		[StageBoss.BossKind.SKY_DREADNOUGHT, 1150, "공중 요새 전함"],
+		[StageBoss.BossKind.CYBER_TITAN, 1250, "사이버 타이탄"],
+		[StageBoss.BossKind.OMEGA_EMPEROR, 1500, "오메가 황제 로봇"],
 	]
+	_assert_eq(StageData.TOTAL_STAGES, 10, "TOTAL_STAGES is 10")
 	for spec in boss_specs:
 		GameState.reset_run()
 		var container := Node2D.new()

@@ -245,7 +245,7 @@ func _on_game_over() -> void:
 
 func _on_stage_clear() -> void:
 	var has_next := GameState.current_stage < StageData.TOTAL_STAGES
-	_overlay_title.text = "STAGE %d CLEAR!" % GameState.current_stage if has_next else "ALL 5 STAGES CLEAR!"
+	_overlay_title.text = "STAGE %d CLEAR!" % GameState.current_stage if has_next else "ALL %d STAGES CLEAR!" % StageData.TOTAL_STAGES
 	_overlay_title.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
 	_overlay_info.text = "보스 격파! (+500점, +100코인)\n최종 점수: %d  |  보유 코인: %d" % [GameState.score, GameState.total_coins]
 	_next_btn.visible = has_next

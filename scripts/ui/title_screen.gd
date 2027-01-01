@@ -1,11 +1,16 @@
 extends Control
 
 const STAGE_LABELS := [
-	"1. 정글 기지",
-	"2. 사막 요새",
-	"3. 지하 연구소",
-	"4. 설원 기지",
-	"5. 우주 기지",
+	"1. 정글",
+	"2. 사막",
+	"3. 연구소",
+	"4. 설원",
+	"5. 우주",
+	"6. 화산",
+	"7. 해저",
+	"8. 전함",
+	"9. 사이버",
+	"10. 최종",
 ]
 
 
@@ -20,25 +25,26 @@ func _ready() -> void:
 
 	var mid := TextureRect.new()
 	mid.texture = load("res://assets/backgrounds/jungle_mid.png") as Texture2D
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mid.stretch_mode = TextureRect.STRETCH_SCALE
 	add_child(mid)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.08, 0.1, 0.5)
+	dim.color = Color(0.05, 0.08, 0.1, 0.52)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 
 	var hero := TextureRect.new()
 	hero.texture = load("res://assets/sprites/player/idle.png") as Texture2D
-	hero.position = Vector2(28, 102)
-	hero.size = Vector2(76, 88)
+	hero.position = Vector2(16, 100)
+	hero.size = Vector2(68, 80)
 	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	add_child(hero)
 
 	var vbox := VBoxContainer.new()
-	vbox.position = Vector2(114, 16)
-	vbox.size = Vector2(344, 240)
+	vbox.position = Vector2(92, 12)
+	vbox.size = Vector2(376, 246)
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(vbox)
 
@@ -50,7 +56,12 @@ func _ready() -> void:
 	vbox.add_child(title)
 
 	var record := Label.new()
-	record.text = "최고 점수: %d  |  보유 코인: %d  |  해금 스테이지: %d/5" % [GameState.high_score, GameState.total_coins, GameState.unlocked_stage]
+	record.text = "최고 점수: %d  |  보유 코인: %d  |  해금: %d/%d" % [
+		GameState.high_score,
+		GameState.total_coins,
+		GameState.unlocked_stage,
+		StageData.TOTAL_STAGES,
+	]
 	record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	record.add_theme_font_size_override("font_size", 9)
 	record.add_theme_color_override("font_color", Color(0.75, 0.95, 1.0))
@@ -58,21 +69,21 @@ func _ready() -> void:
 
 	var start_btn := Button.new()
 	start_btn.text = "▶  출격하기 (STAGE %d)" % GameState.current_stage
-	start_btn.custom_minimum_size = Vector2(190, 28)
+	start_btn.custom_minimum_size = Vector2(200, 26)
 	start_btn.pressed.connect(func(): _launch_stage(GameState.current_stage))
 	vbox.add_child(start_btn)
 
-	# Stage 1~5 Quick Select Row
+	# 10-Stage Selector Grid (5 columns x 2 rows)
 	var stage_grid := GridContainer.new()
-	stage_grid.columns = 3
+	stage_grid.columns = 5
 	vbox.add_child(stage_grid)
 
 	for i in range(STAGE_LABELS.size()):
 		var sid := i + 1
 		var btn := Button.new()
 		btn.text = STAGE_LABELS[i]
-		btn.add_theme_font_size_override("font_size", 9)
-		btn.custom_minimum_size = Vector2(106, 24)
+		btn.add_theme_font_size_override("font_size", 8)
+		btn.custom_minimum_size = Vector2(70, 24)
 		btn.pressed.connect(func(): _launch_stage(sid))
 		stage_grid.add_child(btn)
 
