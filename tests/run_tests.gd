@@ -443,15 +443,58 @@ func _test_all_23_stages_load() -> void:
 	_assert(not get_tree().paused, "Cancel exit resumes SceneTree")
 	_assert_eq(GameState.joystick_vector, Vector2.ZERO, "Joystick remains neutral on resume")
 	_assert(not Input.is_action_pressed("grenade"), "BOMB does not auto-fire on resume")
+
+	# Boundary Test 6: After closing modal, stale finger drag WITHOUT new pressed=true stays neutral
+	var stale_drag := InputEventScreenDrag.new()
+	stale_drag.index = 0; stale_drag.position = Vector2(90, 120)
+	hud._joystick._input(stale_drag)
+	_assert_eq(GameState.joystick_vector, Vector2.ZERO, "Stale drag after resume stays neutral until fresh touch")
+
+	# Boundary Test 7: Dynamic deadzone 8% -> 20% updates joystick response immediately
+	GameState.joystick_deadzone = 0.08
+	hud._joystick.set_stick_vector(Vector2(0.14, 0.0))
+	_assert(hud._joystick.output.length() > 0.0, "0.14 stick vector active at 8% deadzone")
+	GameState.joystick_deadzone = 0.20
+	hud._joystick.set_stick_vector(Vector2(0.14, 0.0))
+	_assert_eq(hud._joystick.output, Vector2.ZERO, "0.14 stick vector neutral at 20% deadzone")
+	GameState.joystick_deadzone = 0.12
+	hud._joystick.force_release()
+
+	# Boundary Test 8: Screen rotation/resize recalculates Safe Area cleanly
+	hud._notification(NOTIFICATION_WM_SIZE_CHANGED)
+	hud._apply_safe_area()
+	_assert(hud._root.offset_left >= GameHUD.MIN_SAFE_MARGIN_X, "Safe Area left inset maintained on resize")
 	hud.free()
 
-	# Ledge-fall past Coyote Time clamp test (only 1 mid-air jump allowed, never 2)
+	# Boundary Tests 1-4: Exact Coyote Time (0.09s vs 0.11s), Coyote->Double, and Pre-Landing Jump Buffer
 	var lp := Player.new()
 	add_child(lp)
-	lp.jumps_remaining = Player.MAX_JUMPS
-	lp._coyote_timer = 0.0
-	lp._physics_process(0.016)
-	_assert_eq(lp.jumps_remaining, 1, "Walking off ledge past coyote time clamps jumps_remaining to 1")
-	_assert(lp.try_jump(false), "Single mid-air jump after ledge fall succeeds")
-	_assert(not lp.try_jump(false), "Second mid-air jump after ledge fall is blocked")
+	# Test 1: Walk off ledge, 0.09s later (< 0.10s) -> Coyote Jump succeeds + 1 air jump left
+	lp.update_jump_state(0.016, true)
+	lp.update_jump_state(0.09, false)
+	_assert_eq(lp.jump_state, Player.JumpState.COYOTE, "0.09s after ledge fall stays in COYOTE state")
+	_assert(lp.try_jump(), "0.09s Coyote Jump succeeds")
+	_assert_eq(lp.jump_state, Player.JumpState.AIRBORNE, "After Coyote Jump state is AIRBORNE")
+	_assert_eq(lp.jumps_remaining, 1, "1 air jump remaining after Coyote Jump")
+	# Test 3: Immediate Double Jump after Coyote Jump succeeds, 3rd blocked
+	_assert(lp.try_jump(), "Double Jump after Coyote Jump succeeds")
+	_assert_eq(lp.jump_state, Player.JumpState.DOUBLE_JUMP_USED, "State becomes DOUBLE_JUMP_USED")
+	_assert(not lp.try_jump(), "3rd jump blocked in DOUBLE_JUMP_USED")
+
+	# Test 2: Walk off ledge, 0.11s later (> 0.10s) -> Coyote expired, only 1 mid-air jump allowed
+	lp.update_jump_state(0.016, true)
+	lp.update_jump_state(0.11, false)
+	_assert_eq(lp.jump_state, Player.JumpState.AIRBORNE, "0.11s after ledge fall transitions to AIRBORNE")
+	_assert_eq(lp.jumps_remaining, 1, "Expired coyote clamps jumps_remaining to 1")
+	_assert(lp.try_jump(), "Single mid-air jump after expired coyote succeeds")
+	_assert(not lp.try_jump(), "Second mid-air jump after expired coyote is blocked")
+
+	# Test 4: Pre-landing jump buffer (pressed 0.08s before landing while DOUBLE_JUMP_USED -> fires on landing!)
+	lp.queue_jump_buffer()
+	_assert(not lp.consume_buffered_jump(), "Buffered jump does not fire mid-air when DOUBLE_JUMP_USED")
+	lp._jump_buffer_timer -= 0.08
+	lp.update_jump_state(0.016, true) # Landing frame!
+	_assert_eq(lp.jump_state, Player.JumpState.GROUNDED, "Landing restores GROUNDED state first")
+	_assert(lp.consume_buffered_jump(), "Buffered jump fires automatically on landing frame")
+	_assert_eq(lp.jumps_remaining, 1, "Landing buffered jump leaves 1 double jump available")
 	lp.free()

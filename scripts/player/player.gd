@@ -22,10 +22,18 @@ const TAP_LINES_TIER4 := ["슈퍼 히어로 파워!", "나한테 맡겨!", "파�
 const TAP_LINES_TIER5 := ["히히! 신난다!! ★", "최고의 팀장님! ★", "보너스 코인! ★"]
 const TAP_FATIGUE_LINE := "어지러워요~ 잠깐 휴식!"
 
+enum JumpState {
+	GROUNDED,
+	COYOTE,
+	AIRBORNE,
+	DOUBLE_JUMP_USED,
+}
+
 var facing: int = 1
 var fire_cooldown: float = 0.0
 var grenade_cooldown: float = 0.0
 var invincible_timer: float = 0.0
+var jump_state: int = JumpState.GROUNDED
 var jumps_remaining: int = MAX_JUMPS
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
@@ -225,17 +233,12 @@ func _physics_process(delta: float) -> void:
 
 	_shield_ring.visible = GameState.has_shield()
 
-	if is_on_floor():
-		jumps_remaining = MAX_JUMPS
-		_coyote_timer = COYOTE_TIME
-	else:
-		_coyote_timer = maxf(0.0, _coyote_timer - delta)
-		if _coyote_timer == 0.0:
-			jumps_remaining = mini(jumps_remaining, MAX_JUMPS - 1)
+	update_jump_state(delta, is_on_floor())
+	if not is_on_floor():
 		velocity.y += GRAVITY * delta
 
 	if Input.is_action_just_pressed("jump"):
-		_jump_buffer_timer = JUMP_BUFFER_TIME
+		queue_jump_buffer()
 	elif _jump_buffer_timer > 0.0:
 		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
 
@@ -263,10 +266,7 @@ func _physics_process(delta: float) -> void:
 		rect_shape.size = Vector2(14, 24)
 		_col_shape.position = Vector2(0, -12)
 
-	if _jump_buffer_timer > 0.0:
-		if try_jump(_coyote_timer > 0.0):
-			_jump_buffer_timer = 0.0
-			_coyote_timer = 0.0
+	consume_buffered_jump()
 
 	# Shoot: Auto-fire when enabled (kid-friendly), or manual fire button
 	var wants_fire := GameState.auto_fire or Input.is_action_pressed("fire")
@@ -343,16 +343,50 @@ func _update_animation(delta: float, move_dir: float) -> void:
 		_sprite.texture = _textures["idle"]
 
 
-func try_jump(force_grounded: bool = false) -> bool:
-	var grounded := force_grounded or is_on_floor()
+func update_jump_state(delta: float, grounded: bool) -> void:
+	# Strict order: 1. Landing priority -> 2. Coyote countdown -> 3. One-shot expiry clamp
 	if grounded:
+		jump_state = JumpState.GROUNDED
+		jumps_remaining = MAX_JUMPS
+		_coyote_timer = COYOTE_TIME
+		return
+
+	if jump_state == JumpState.GROUNDED:
+		jump_state = JumpState.COYOTE
+		_coyote_timer = COYOTE_TIME
+
+	if jump_state == JumpState.COYOTE:
+		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+		if _coyote_timer <= 0.0:
+			jump_state = JumpState.AIRBORNE
+			jumps_remaining = mini(jumps_remaining, MAX_JUMPS - 1)
+
+
+func queue_jump_buffer() -> void:
+	_jump_buffer_timer = JUMP_BUFFER_TIME
+
+
+func consume_buffered_jump() -> bool:
+	if _jump_buffer_timer <= 0.0:
+		return false
+	if try_jump():
+		_jump_buffer_timer = 0.0
+		return true
+	return false
+
+
+func try_jump(force_grounded: bool = false) -> bool:
+	if force_grounded or jump_state == JumpState.GROUNDED or jump_state == JumpState.COYOTE:
 		velocity.y = JUMP_VELOCITY
 		jumps_remaining = MAX_JUMPS - 1
+		jump_state = JumpState.AIRBORNE
+		_coyote_timer = 0.0
 		AudioManager.play_sfx("jump", 0.05)
 		return true
-	if jumps_remaining > 0:
+	if jump_state == JumpState.AIRBORNE and jumps_remaining > 0:
 		velocity.y = DOUBLE_JUMP_VELOCITY
-		jumps_remaining -= 1
+		jumps_remaining = 0
+		jump_state = JumpState.DOUBLE_JUMP_USED
 		_spin_timer = 0.28
 		AudioManager.play_sfx("jump", 0.22)
 		return true
