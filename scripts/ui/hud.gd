@@ -20,6 +20,8 @@ var _weapon_label: Label
 var _ammo_label: Label
 var _auto_btn: Button
 var _exit_btn: Button
+var _debug_btn: Button
+var _debug_label: Label
 var _boss_box: VBoxContainer
 var _boss_lbl: Label
 var _boss_bar: ProgressBar
@@ -229,6 +231,34 @@ func _build_top_hud() -> void:
 	_ammo_label.add_theme_font_size_override("font_size", 8)
 	wpn_box.add_child(_ammo_label)
 
+	# Small optional Dev Debug toggle (default OFF; shows FPS, JumpState, timers, Touch Indices for QA)
+	_debug_btn = Button.new()
+	_debug_btn.text = "DBG"
+	_debug_btn.anchor_left = 1.0
+	_debug_btn.anchor_right = 1.0
+	_debug_btn.anchor_top = 0.0
+	_debug_btn.anchor_bottom = 0.0
+	_debug_btn.offset_left = -180.0
+	_debug_btn.offset_right = -150.0
+	_debug_btn.offset_top = 2.0
+	_debug_btn.offset_bottom = 24.0
+	_debug_btn.add_theme_font_size_override("font_size", 7)
+	_debug_btn.pressed.connect(_on_toggle_debug)
+	_root.add_child(_debug_btn)
+
+	_debug_label = Label.new()
+	_debug_label.anchor_left = 0.0
+	_debug_label.anchor_top = 0.0
+	_debug_label.offset_left = 4.0
+	_debug_label.offset_top = 60.0
+	_debug_label.offset_right = 260.0
+	_debug_label.offset_bottom = 96.0
+	_debug_label.add_theme_font_size_override("font_size", 7)
+	_debug_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.65))
+	_debug_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_debug_label.visible = false
+	_root.add_child(_debug_label)
+
 
 func _build_touch_controls() -> void:
 	# Left-Bottom 38% Touch Zone inside Safe Area: Floating Analog VirtualJoystick
@@ -414,6 +444,29 @@ func _on_exit_cancelled() -> void:
 	_release_all_touch_inputs()
 	_exit_confirm_panel.visible = false
 	get_tree().paused = false
+
+
+func _on_toggle_debug() -> void:
+	_debug_label.visible = not _debug_label.visible
+
+
+func _process(_delta: float) -> void:
+	if not _debug_label.visible:
+		return
+	var p := get_tree().get_first_node_in_group("player") as Player
+	var state_names := ["GROUNDED", "COYOTE", "AIRBORNE", "DBL_USED"]
+	var j_info := "NO_PLAYER"
+	if is_instance_valid(p):
+		var sname: String = state_names[clampi(p.jump_state, 0, state_names.size() - 1)]
+		j_info = "%s J:%d COY:%.2f BUF:%.2f" % [sname, p.jumps_remaining, p._coyote_timer, p._jump_buffer_timer]
+	var t_info := "JOY:%d JMP:%d BMB:%d V:(%.2f,%.2f)" % [
+		_joystick._touch_index if is_instance_valid(_joystick) else -1,
+		_jump_btn._touch_index if is_instance_valid(_jump_btn) else -1,
+		_bomb_btn._touch_index if is_instance_valid(_bomb_btn) else -1,
+		GameState.joystick_vector.x,
+		GameState.joystick_vector.y,
+	]
+	_debug_label.text = "FPS:%d | %s\n%s" % [Engine.get_frames_per_second(), j_info, t_info]
 
 
 func _on_toggle_auto_fire() -> void:
