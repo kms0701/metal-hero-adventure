@@ -20,6 +20,7 @@ var _pressed_actions := {
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(_update_home_center)
 	_update_home_center()
@@ -45,6 +46,8 @@ func _notification(what: int) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if get_tree().paused:
+		return
 	# Capture ONLY the first finger that touches inside the left-bottom joystick zone.
 	# Ignore any other finger while _touch_index is active (preserves multi-touch with JUMP/BOMB).
 	if event is InputEventScreenTouch and event.pressed:
@@ -63,6 +66,9 @@ func _input(event: InputEvent) -> void:
 	# Track drag & release globally for the captured _touch_index so dragging OUTSIDE
 	# the joystick zone never drops input or leaves movement stuck!
 	if _touch_index == -1:
+		return
+	if get_tree().paused:
+		force_release()
 		return
 
 	if event is InputEventScreenDrag and event.index == _touch_index:
@@ -100,10 +106,11 @@ func _update_drag(local_pos: Vector2) -> void:
 
 
 func set_stick_vector(norm: Vector2) -> void:
-	output = norm if norm.length() >= DEADZONE else Vector2.ZERO
+	var dz := clampf(GameState.joystick_deadzone, 0.08, 0.20)
+	output = norm if norm.length() >= dz else Vector2.ZERO
 	GameState.joystick_vector = output
-	_sync_action("move_left", output.x < -DEADZONE)
-	_sync_action("move_right", output.x > DEADZONE)
+	_sync_action("move_left", output.x < -dz)
+	_sync_action("move_right", output.x > dz)
 	_sync_action("aim_up", output.y < -0.5)
 	_sync_action("crouch", output.y > 0.65 and absf(output.x) < 0.45)
 

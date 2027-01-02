@@ -11,6 +11,7 @@ var _lbl: Label
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_lbl = Label.new()
 	_lbl.text = label_text
@@ -34,6 +35,8 @@ func _notification(what: int) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if get_tree().paused:
+		return
 	if event is InputEventScreenTouch and event.pressed:
 		if _touch_index == -1:
 			_touch_index = event.index
@@ -49,6 +52,9 @@ func _gui_input(event: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	# Release globally by matching touch index even if finger slides off the button
 	if _touch_index == -1:
+		return
+	if get_tree().paused:
+		force_release()
 		return
 	if event is InputEventScreenTouch and not event.pressed and event.index == _touch_index:
 		force_release()

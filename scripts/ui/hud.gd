@@ -57,7 +57,14 @@ func _ready() -> void:
 	GameState.game_over_triggered.connect(_on_game_over)
 	GameState.stage_cleared.connect(_on_stage_clear)
 	_apply_safe_area()
+	_apply_safe_area.call_deferred()
 	_refresh()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_SIZE_CHANGED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		if is_inside_tree():
+			_apply_safe_area.call_deferred()
 
 
 func _apply_safe_area() -> void:
@@ -332,20 +339,27 @@ func _build_overlay() -> void:
 
 func _build_exit_confirm() -> void:
 	_exit_confirm_panel = PanelContainer.new()
-	_exit_confirm_panel.anchor_left = 0.5
-	_exit_confirm_panel.anchor_right = 0.5
-	_exit_confirm_panel.anchor_top = 0.5
-	_exit_confirm_panel.anchor_bottom = 0.5
-	_exit_confirm_panel.offset_left = -118.0
-	_exit_confirm_panel.offset_right = 118.0
-	_exit_confirm_panel.offset_top = -54.0
-	_exit_confirm_panel.offset_bottom = 54.0
+	_exit_confirm_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	_exit_confirm_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_exit_confirm_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_exit_confirm_panel.visible = false
+	var dim_style := StyleBoxFlat.new()
+	dim_style.bg_color = Color(0.0, 0.0, 0.0, 0.55)
+	_exit_confirm_panel.add_theme_stylebox_override("panel", dim_style)
 	_root.add_child(_exit_confirm_panel)
+
+	var center := CenterContainer.new()
+	center.process_mode = Node.PROCESS_MODE_ALWAYS
+	_exit_confirm_panel.add_child(center)
+
+	var card := PanelContainer.new()
+	card.process_mode = Node.PROCESS_MODE_ALWAYS
+	card.custom_minimum_size = Vector2(236, 108)
+	center.add_child(card)
 
 	var vbox := VBoxContainer.new()
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	_exit_confirm_panel.add_child(vbox)
+	card.add_child(vbox)
 
 	var title := Label.new()
 	title.text = "타이틀 화면으로 나갈까요?"
@@ -397,6 +411,7 @@ func _on_exit_requested() -> void:
 
 
 func _on_exit_cancelled() -> void:
+	_release_all_touch_inputs()
 	_exit_confirm_panel.visible = false
 	get_tree().paused = false
 

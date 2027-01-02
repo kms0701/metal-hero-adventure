@@ -230,6 +230,8 @@ func _physics_process(delta: float) -> void:
 		_coyote_timer = COYOTE_TIME
 	else:
 		_coyote_timer = maxf(0.0, _coyote_timer - delta)
+		if _coyote_timer == 0.0:
+			jumps_remaining = mini(jumps_remaining, MAX_JUMPS - 1)
 		velocity.y += GRAVITY * delta
 
 	if Input.is_action_just_pressed("jump"):

@@ -25,6 +25,7 @@ var grenades: int = 5
 var shield_time: float = 0.0
 var auto_fire: bool = true
 var difficulty_tier: int = DifficultyTier.NORMAL
+var joystick_deadzone: float = 0.12
 var joystick_vector: Vector2 = Vector2.ZERO
 
 var current_weapon: int = WeaponData.WeaponType.PISTOL
