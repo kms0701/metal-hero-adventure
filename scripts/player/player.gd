@@ -5,6 +5,8 @@ const MOVE_SPEED := 128.0
 const JUMP_VELOCITY := -265.0
 const DOUBLE_JUMP_VELOCITY := -245.0
 const MAX_JUMPS := 2
+const COYOTE_TIME := 0.10
+const JUMP_BUFFER_TIME := 0.12
 const GRAVITY := 660.0
 const INVINCIBLE_DURATION := 1.1
 const TAP_STREAK_WINDOW := 0.9
@@ -25,6 +27,8 @@ var fire_cooldown: float = 0.0
 var grenade_cooldown: float = 0.0
 var invincible_timer: float = 0.0
 var jumps_remaining: int = MAX_JUMPS
+var _coyote_timer: float = 0.0
+var _jump_buffer_timer: float = 0.0
 var is_crouching: bool = false
 var is_aiming_up: bool = false
 
@@ -223,8 +227,15 @@ func _physics_process(delta: float) -> void:
 
 	if is_on_floor():
 		jumps_remaining = MAX_JUMPS
+		_coyote_timer = COYOTE_TIME
 	else:
+		_coyote_timer = maxf(0.0, _coyote_timer - delta)
 		velocity.y += GRAVITY * delta
+
+	if Input.is_action_just_pressed("jump"):
+		_jump_buffer_timer = JUMP_BUFFER_TIME
+	elif _jump_buffer_timer > 0.0:
+		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
 
 	var move_dir := Input.get_axis("move_left", "move_right")
 	if absf(GameState.joystick_vector.x) > absf(move_dir):
@@ -250,8 +261,10 @@ func _physics_process(delta: float) -> void:
 		rect_shape.size = Vector2(14, 24)
 		_col_shape.position = Vector2(0, -12)
 
-	if Input.is_action_just_pressed("jump"):
-		try_jump()
+	if _jump_buffer_timer > 0.0:
+		if try_jump(_coyote_timer > 0.0):
+			_jump_buffer_timer = 0.0
+			_coyote_timer = 0.0
 
 	# Shoot: Auto-fire when enabled (kid-friendly), or manual fire button
 	var wants_fire := GameState.auto_fire or Input.is_action_pressed("fire")

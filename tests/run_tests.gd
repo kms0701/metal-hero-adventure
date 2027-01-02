@@ -380,17 +380,44 @@ func _test_all_23_stages_load() -> void:
 
 		stage.free()
 
-	# VirtualJoystick directional test
+	# VirtualJoystick directional, multi-touch Touch Index isolation & focus-out tests
 	var joy := VirtualJoystick.new()
+	joy.size = Vector2(200, 180)
 	add_child(joy)
-	joy.set_stick_vector(Vector2(0.1, 0.0))
-	_assert_eq(joy.output, Vector2.ZERO, "Joystick deadzone ignores small drift")
+	joy.set_stick_vector(Vector2(0.08, 0.0))
+	_assert_eq(joy.output, Vector2.ZERO, "Joystick 12% deadzone ignores small drift")
 	joy.set_stick_vector(Vector2(0.8, 0.0))
 	_assert(Input.is_action_pressed("move_right"), "Joystick right presses move_right")
+
+	# Simulate Finger 0 capturing joystick, Finger 1 tapping elsewhere -> Finger 0 stays active!
+	joy.force_release()
+	var t0 := InputEventScreenTouch.new()
+	t0.index = 0; t0.pressed = true; t0.position = Vector2(40, 120)
+	joy._gui_input(t0)
+	_assert_eq(joy._touch_index, 0, "Finger 0 captures joystick Touch Index")
+	var t1 := InputEventScreenTouch.new()
+	t1.index = 1; t1.pressed = true; t1.position = Vector2(80, 120)
+	joy._gui_input(t1)
+	_assert_eq(joy._touch_index, 0, "Finger 1 cannot hijack Finger 0 joystick")
+
+	# Simulate Finger 0 dragging & releasing globally (even outside joystick bounds)
 	joy.set_stick_vector(Vector2(-0.8, -0.7))
 	_assert(Input.is_action_pressed("move_left"), "Joystick left presses move_left")
 	_assert(Input.is_action_pressed("aim_up"), "Joystick up presses aim_up")
-	joy.set_stick_vector(Vector2.ZERO)
+	var t1_up := InputEventScreenTouch.new()
+	t1_up.index = 1; t1_up.pressed = false
+	joy._input(t1_up)
+	_assert_eq(joy._touch_index, 0, "Finger 1 release does not reset Finger 0 joystick")
+	var t0_up := InputEventScreenTouch.new()
+	t0_up.index = 0; t0_up.pressed = false
+	joy._input(t0_up)
+	_assert_eq(joy._touch_index, -1, "Finger 0 global release clears joystick Touch Index")
+	_assert_eq(GameState.joystick_vector, Vector2.ZERO, "Joystick vector resets to ZERO on release")
 	_assert(not Input.is_action_pressed("move_left"), "Joystick release clears move_left")
 	_assert(not Input.is_action_pressed("aim_up"), "Joystick release clears aim_up")
+
+	# Focus-out resets stuck input
+	joy.set_stick_vector(Vector2(0.9, 0.0))
+	joy._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_assert_eq(GameState.joystick_vector, Vector2.ZERO, "Focus-out resets joystick vector to ZERO")
 	joy.free()

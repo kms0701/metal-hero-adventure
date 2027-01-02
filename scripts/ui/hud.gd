@@ -2,8 +2,10 @@ class_name GameHUD
 extends CanvasLayer
 
 # Touch control tuning constants (adjust here after real-device playtest)
-const TOUCH_SAFE_MARGIN := 12.0
-const TOUCH_BOTTOM_MARGIN := 12.0
+const MIN_SAFE_MARGIN_X := 10.0
+const MIN_SAFE_MARGIN_Y := 6.0
+const TOUCH_SAFE_MARGIN := 6.0
+const TOUCH_BOTTOM_MARGIN := 8.0
 const TOUCH_BTN_SPACING := 10.0
 const TOUCH_JUMP_BTN_SIZE := Vector2(58.0, 52.0)
 const TOUCH_BOMB_BTN_SIZE := Vector2(52.0, 44.0)
@@ -27,7 +29,10 @@ var _overlay_info: Label
 var _next_btn: Button
 var _retry_btn: Button
 var _title_btn: Button
+var _exit_confirm_panel: PanelContainer
 var _joystick: VirtualJoystick
+var _jump_btn: TouchActionButton
+var _bomb_btn: TouchActionButton
 var _fire_btn: TouchActionButton
 
 
@@ -43,26 +48,55 @@ func _ready() -> void:
 	_build_top_hud()
 	_build_touch_controls()
 	_build_overlay()
+	_build_exit_confirm()
 
+	get_viewport().size_changed.connect(_apply_safe_area)
 	GameState.stats_changed.connect(_refresh)
 	GameState.weapon_changed.connect(_on_weapon_changed)
 	GameState.boss_hp_changed.connect(_on_boss_hp_changed)
 	GameState.game_over_triggered.connect(_on_game_over)
 	GameState.stage_cleared.connect(_on_stage_clear)
+	_apply_safe_area()
 	_refresh()
 
 
+func _apply_safe_area() -> void:
+	# Convert physical DisplayServer Safe Area (notches, punch-holes, rounded corners, gesture nav)
+	# into viewport coordinates and inset _root so all anchored HUD controls stay inside Safe Area.
+	var vp := get_viewport().get_visible_rect().size
+	var win := Vector2(DisplayServer.window_get_size())
+	var safe := DisplayServer.get_display_safe_area()
+
+	var pad_left := MIN_SAFE_MARGIN_X
+	var pad_right := MIN_SAFE_MARGIN_X
+	var pad_top := MIN_SAFE_MARGIN_Y
+	var pad_bottom := MIN_SAFE_MARGIN_Y
+
+	if win.x > 0.0 and win.y > 0.0 and safe.size.x > 0 and safe.size.y > 0:
+		var sx := vp.x / win.x
+		var sy := vp.y / win.y
+		pad_left = maxf(pad_left, float(safe.position.x) * sx)
+		pad_top = maxf(pad_top, float(safe.position.y) * sy)
+		pad_right = maxf(pad_right, float(win.x - (safe.position.x + safe.size.x)) * sx)
+		pad_bottom = maxf(pad_bottom, float(win.y - (safe.position.y + safe.size.y)) * sy)
+
+	_root.offset_left = pad_left
+	_root.offset_top = pad_top
+	_root.offset_right = -pad_right
+	_root.offset_bottom = -pad_bottom
+
+
 func _build_top_hud() -> void:
-	# Top-Left (anchored 0,0): HP, Score, Coins, Stage LV
+	# Top-Left (anchored 0,0 inside Safe Area)
 	var tl := VBoxContainer.new()
 	tl.anchor_left = 0.0
 	tl.anchor_top = 0.0
 	tl.anchor_right = 0.0
 	tl.anchor_bottom = 0.0
-	tl.offset_left = 10.0
-	tl.offset_top = 6.0
-	tl.offset_right = 190.0
-	tl.offset_bottom = 66.0
+	tl.offset_left = 4.0
+	tl.offset_top = 2.0
+	tl.offset_right = 186.0
+	tl.offset_bottom = 62.0
 	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(tl)
 
@@ -108,8 +142,8 @@ func _build_top_hud() -> void:
 	_boss_box.anchor_bottom = 0.0
 	_boss_box.offset_left = -75.0
 	_boss_box.offset_right = 75.0
-	_boss_box.offset_top = 6.0
-	_boss_box.offset_bottom = 36.0
+	_boss_box.offset_top = 2.0
+	_boss_box.offset_bottom = 32.0
 	_boss_box.visible = false
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_boss_box)
@@ -129,25 +163,25 @@ func _build_top_hud() -> void:
 	_boss_bar.add_theme_stylebox_override("fill", bfill)
 	_boss_box.add_child(_boss_bar)
 
-	# Top-Right (anchored 1.0, 0.0): Prominent Exit button + Auto-Fire toggle (guaranteed on-screen!)
+	# Top-Right (anchored 1.0, 0.0 inside Safe Area): Prominent Exit button + Auto-Fire toggle
 	_exit_btn = Button.new()
 	_exit_btn.text = "◀ 나가기"
 	_exit_btn.anchor_left = 1.0
 	_exit_btn.anchor_right = 1.0
 	_exit_btn.anchor_top = 0.0
 	_exit_btn.anchor_bottom = 0.0
-	_exit_btn.offset_left = -70.0
-	_exit_btn.offset_right = -10.0
-	_exit_btn.offset_top = 6.0
+	_exit_btn.offset_left = -68.0
+	_exit_btn.offset_right = -4.0
+	_exit_btn.offset_top = 2.0
 	_exit_btn.offset_bottom = 28.0
 	_exit_btn.add_theme_font_size_override("font_size", 9)
 	var exit_style := StyleBoxFlat.new()
 	exit_style.bg_color = Color(0.82, 0.2, 0.24, 0.95)
-	exit_style.border_color = Color(1.0, 1.0, 1.0, 0.8)
+	exit_style.border_color = Color(1.0, 1.0, 1.0, 0.85)
 	exit_style.set_border_width_all(1)
 	exit_style.set_corner_radius_all(4)
 	_exit_btn.add_theme_stylebox_override("normal", exit_style)
-	_exit_btn.pressed.connect(_on_title_pressed)
+	_exit_btn.pressed.connect(_on_exit_requested)
 	_root.add_child(_exit_btn)
 
 	_auto_btn = Button.new()
@@ -156,21 +190,20 @@ func _build_top_hud() -> void:
 	_auto_btn.anchor_top = 0.0
 	_auto_btn.anchor_bottom = 0.0
 	_auto_btn.offset_left = -146.0
-	_auto_btn.offset_right = -74.0
-	_auto_btn.offset_top = 6.0
+	_auto_btn.offset_right = -72.0
+	_auto_btn.offset_top = 2.0
 	_auto_btn.offset_bottom = 28.0
 	_auto_btn.add_theme_font_size_override("font_size", 8)
 	_auto_btn.pressed.connect(_on_toggle_auto_fire)
 	_root.add_child(_auto_btn)
 
-	# Weapon & Ammo neatly below top-right buttons
 	var wpn_box := VBoxContainer.new()
 	wpn_box.anchor_left = 1.0
 	wpn_box.anchor_right = 1.0
 	wpn_box.anchor_top = 0.0
 	wpn_box.anchor_bottom = 0.0
-	wpn_box.offset_left = -160.0
-	wpn_box.offset_right = -10.0
+	wpn_box.offset_left = -156.0
+	wpn_box.offset_right = -4.0
 	wpn_box.offset_top = 30.0
 	wpn_box.offset_bottom = 60.0
 	wpn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -191,10 +224,10 @@ func _build_top_hud() -> void:
 
 
 func _build_touch_controls() -> void:
-	# Far Left-Bottom Touch Zone (anchor 0..0.42, 0.35..1.0): Floating Analog VirtualJoystick
+	# Left-Bottom 38% Touch Zone inside Safe Area: Floating Analog VirtualJoystick
 	_joystick = VirtualJoystick.new()
 	_joystick.anchor_left = 0.0
-	_joystick.anchor_right = 0.42
+	_joystick.anchor_right = 0.38
 	_joystick.anchor_top = 0.35
 	_joystick.anchor_bottom = 1.0
 	_joystick.offset_left = 0.0
@@ -203,35 +236,35 @@ func _build_touch_controls() -> void:
 	_joystick.offset_bottom = 0.0
 	_root.add_child(_joystick)
 
-	# Far Right-Bottom (anchor 1.0, 1.0): Big JUMP button pinned to right edge
-	var jump_btn := TouchActionButton.new()
-	jump_btn.action_name = "jump"
-	jump_btn.label_text = "JUMP"
-	jump_btn.base_color = Color(0.2, 0.62, 0.36, 0.78)
-	jump_btn.anchor_left = 1.0
-	jump_btn.anchor_right = 1.0
-	jump_btn.anchor_top = 1.0
-	jump_btn.anchor_bottom = 1.0
-	jump_btn.offset_right = -TOUCH_SAFE_MARGIN
-	jump_btn.offset_left = -TOUCH_SAFE_MARGIN - TOUCH_JUMP_BTN_SIZE.x
-	jump_btn.offset_bottom = -TOUCH_BOTTOM_MARGIN
-	jump_btn.offset_top = -TOUCH_BOTTOM_MARGIN - TOUCH_JUMP_BTN_SIZE.y
-	_root.add_child(jump_btn)
+	# Far Right-Bottom inside Safe Area: Big JUMP button
+	_jump_btn = TouchActionButton.new()
+	_jump_btn.action_name = "jump"
+	_jump_btn.label_text = "JUMP"
+	_jump_btn.base_color = Color(0.2, 0.62, 0.36, 0.78)
+	_jump_btn.anchor_left = 1.0
+	_jump_btn.anchor_right = 1.0
+	_jump_btn.anchor_top = 1.0
+	_jump_btn.anchor_bottom = 1.0
+	_jump_btn.offset_right = -TOUCH_SAFE_MARGIN
+	_jump_btn.offset_left = -TOUCH_SAFE_MARGIN - TOUCH_JUMP_BTN_SIZE.x
+	_jump_btn.offset_bottom = -TOUCH_BOTTOM_MARGIN
+	_jump_btn.offset_top = -TOUCH_BOTTOM_MARGIN - TOUCH_JUMP_BTN_SIZE.y
+	_root.add_child(_jump_btn)
 
-	# Right-Bottom beside JUMP (anchor 1.0, 1.0): Big BOMB button
-	var bomb_btn := TouchActionButton.new()
-	bomb_btn.action_name = "grenade"
-	bomb_btn.label_text = "BOMB"
-	bomb_btn.base_color = Color(0.82, 0.54, 0.14, 0.78)
-	bomb_btn.anchor_left = 1.0
-	bomb_btn.anchor_right = 1.0
-	bomb_btn.anchor_top = 1.0
-	bomb_btn.anchor_bottom = 1.0
-	bomb_btn.offset_right = jump_btn.offset_left - TOUCH_BTN_SPACING
-	bomb_btn.offset_left = bomb_btn.offset_right - TOUCH_BOMB_BTN_SIZE.x
-	bomb_btn.offset_bottom = -TOUCH_BOTTOM_MARGIN
-	bomb_btn.offset_top = -TOUCH_BOTTOM_MARGIN - TOUCH_BOMB_BTN_SIZE.y
-	_root.add_child(bomb_btn)
+	# Beside JUMP: Big BOMB button
+	_bomb_btn = TouchActionButton.new()
+	_bomb_btn.action_name = "grenade"
+	_bomb_btn.label_text = "BOMB"
+	_bomb_btn.base_color = Color(0.82, 0.54, 0.14, 0.78)
+	_bomb_btn.anchor_left = 1.0
+	_bomb_btn.anchor_right = 1.0
+	_bomb_btn.anchor_top = 1.0
+	_bomb_btn.anchor_bottom = 1.0
+	_bomb_btn.offset_right = _jump_btn.offset_left - TOUCH_BTN_SPACING
+	_bomb_btn.offset_left = _bomb_btn.offset_right - TOUCH_BOMB_BTN_SIZE.x
+	_bomb_btn.offset_bottom = -TOUCH_BOTTOM_MARGIN
+	_bomb_btn.offset_top = -TOUCH_BOTTOM_MARGIN - TOUCH_BOMB_BTN_SIZE.y
+	_root.add_child(_bomb_btn)
 
 	# Optional manual FIRE button above JUMP (shown only when AUTO-FIRE is OFF)
 	_fire_btn = TouchActionButton.new()
@@ -244,7 +277,7 @@ func _build_touch_controls() -> void:
 	_fire_btn.anchor_bottom = 1.0
 	_fire_btn.offset_right = -TOUCH_SAFE_MARGIN
 	_fire_btn.offset_left = -TOUCH_SAFE_MARGIN - TOUCH_FIRE_BTN_SIZE.x
-	_fire_btn.offset_bottom = jump_btn.offset_top - TOUCH_BTN_SPACING
+	_fire_btn.offset_bottom = _jump_btn.offset_top - TOUCH_BTN_SPACING
 	_fire_btn.offset_top = _fire_btn.offset_bottom - TOUCH_FIRE_BTN_SIZE.y
 	_root.add_child(_fire_btn)
 
@@ -297,6 +330,77 @@ func _build_overlay() -> void:
 	btn_row.add_child(_title_btn)
 
 
+func _build_exit_confirm() -> void:
+	_exit_confirm_panel = PanelContainer.new()
+	_exit_confirm_panel.anchor_left = 0.5
+	_exit_confirm_panel.anchor_right = 0.5
+	_exit_confirm_panel.anchor_top = 0.5
+	_exit_confirm_panel.anchor_bottom = 0.5
+	_exit_confirm_panel.offset_left = -118.0
+	_exit_confirm_panel.offset_right = 118.0
+	_exit_confirm_panel.offset_top = -54.0
+	_exit_confirm_panel.offset_bottom = 54.0
+	_exit_confirm_panel.visible = false
+	_root.add_child(_exit_confirm_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	_exit_confirm_panel.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "타이틀 화면으로 나갈까요?"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 12)
+	vbox.add_child(title)
+
+	var sub := Label.new()
+	sub.text = "진행 중인 스테이지가 일시정지되었습니다."
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 8)
+	vbox.add_child(sub)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_child(row)
+
+	var resume_btn := Button.new()
+	resume_btn.text = "계속하기"
+	resume_btn.custom_minimum_size = Vector2(86, 26)
+	resume_btn.pressed.connect(_on_exit_cancelled)
+	row.add_child(resume_btn)
+
+	var confirm_btn := Button.new()
+	confirm_btn.text = "나가기"
+	confirm_btn.custom_minimum_size = Vector2(86, 26)
+	confirm_btn.pressed.connect(_on_title_pressed)
+	row.add_child(confirm_btn)
+
+
+func _release_all_touch_inputs() -> void:
+	if is_instance_valid(_joystick):
+		_joystick.force_release()
+	if is_instance_valid(_jump_btn):
+		_jump_btn.force_release()
+	if is_instance_valid(_bomb_btn):
+		_bomb_btn.force_release()
+	if is_instance_valid(_fire_btn):
+		_fire_btn.force_release()
+
+
+func _on_exit_requested() -> void:
+	if _overlay_panel.visible:
+		_on_title_pressed()
+		return
+	_release_all_touch_inputs()
+	get_tree().paused = true
+	_exit_confirm_panel.visible = true
+
+
+func _on_exit_cancelled() -> void:
+	_exit_confirm_panel.visible = false
+	get_tree().paused = false
+
+
 func _on_toggle_auto_fire() -> void:
 	GameState.auto_fire = not GameState.auto_fire
 	GameState.save_progress()
@@ -331,6 +435,7 @@ func _on_boss_hp_changed(current_hp: int, max_hp: int, vis: bool) -> void:
 
 
 func _on_game_over() -> void:
+	_release_all_touch_inputs()
 	AudioManager.stop_bgm()
 	AudioManager.play_sfx("game_over", 0.0)
 	_overlay_title.text = "GAME OVER"
@@ -347,6 +452,7 @@ func _on_game_over() -> void:
 
 
 func _on_stage_clear() -> void:
+	_release_all_touch_inputs()
 	var is_hidden := StageData.is_hidden_stage(GameState.current_stage)
 	var has_next := (not is_hidden) and GameState.current_stage < StageData.TOTAL_STAGES
 	var stars_str := "★".repeat(GameState.last_clear_stars) + "☆".repeat(3 - GameState.last_clear_stars)
@@ -369,15 +475,19 @@ func _on_stage_clear() -> void:
 
 
 func _on_next_stage_pressed() -> void:
+	get_tree().paused = false
 	GameState.advance_stage()
 	get_tree().change_scene_to_file("res://scenes/stage_play.tscn")
 
 
 func _on_retry_pressed() -> void:
+	get_tree().paused = false
 	GameState.reset_run()
 	get_tree().reload_current_scene()
 
 
 func _on_title_pressed() -> void:
+	get_tree().paused = false
+	_release_all_touch_inputs()
 	AudioManager.stop_bgm()
 	get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
